@@ -18,6 +18,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.navigation.NavController
+import androidx.navigation.NavHostController
 import be.vinci.pfe.model.dto.TimeOff
 import be.vinci.pfe.model.dto.TimeOffStatus
 import com.prolificinteractive.materialcalendarview.CalendarDay
@@ -27,7 +29,7 @@ import java.util.Date
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(paddingValues: PaddingValues) {
+fun HomeScreen(paddingValues: PaddingValues, navController: NavController) {
     val allocations = listOf(
         Allocation("Congés Payés", 12, 25, "#2196F3"), // Bleu
         Allocation("Maladie", 5, 10, "#FF9800"),       // Orange
@@ -198,7 +200,7 @@ fun HomeScreen(paddingValues: PaddingValues) {
         Button(
             onClick = {
                 val todayMillis = System.currentTimeMillis()
-                //navController.navigate(Screen.TimeOffRequest.createRoute(todayMillis))
+                navController.navigate("time-off-req-form/${todayMillis}")
             },
             modifier = Modifier
                 .fillMaxWidth()
