@@ -2,6 +2,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
+    id("org.jetbrains.kotlin.kapt") // Ajout du plugin KAPT pour Room
 }
 
 android {
@@ -35,9 +36,21 @@ android {
     }
     kotlinOptions {
         jvmTarget = "11"
+        freeCompilerArgs = listOf("-XXLanguage:+PropertyParamAnnotationDefaultTargetMode")
     }
     buildFeatures {
         compose = true
+    }
+
+    // Ajout d'une configuration de packaging pour éviter les conflits de ressources Java (META-INF)
+    packaging {
+        resources {
+            // Exclure le fichier META-INF/DEPENDENCIES qui est présent dans plusieurs dépendances
+            excludes += "META-INF/DEPENDENCIES"
+            // Optionnel: Ignorer d'autres fichiers META-INF fréquemment en conflit
+            excludes += "META-INF/NOTICE"
+            excludes += "META-INF/LICENSE"
+        }
     }
 }
 
@@ -51,6 +64,10 @@ dependencies {
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.material3.adaptive.navigation.suite)
+    // Room: ajout du runtime et des extensions Kotlin, et utilisation de kapt pour le compiler
+    implementation(libs.androidx.room.runtime)
+    implementation(libs.androidx.room.ktx)
+    kapt(libs.androidx.room.compiler)
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
@@ -61,4 +78,7 @@ dependencies {
 
     // Navigation Dependency
     implementation("androidx.navigation:navigation-compose:2.9.6")
+
+    // Apache XML-RPC client for Odoo XML-RPC calls
+    implementation("org.apache.xmlrpc:xmlrpc-client:3.1.3")
 }
