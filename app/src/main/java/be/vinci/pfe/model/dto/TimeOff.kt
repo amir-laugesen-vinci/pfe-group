@@ -1,4 +1,4 @@
-package be.vinci.pfe.data
+package be.vinci.pfe.model.dto
 
 import java.util.*
 
