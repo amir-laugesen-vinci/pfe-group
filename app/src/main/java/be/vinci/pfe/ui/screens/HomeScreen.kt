@@ -1,7 +1,7 @@
 package be.vinci.pfe.ui.screens
 
 import android.view.ContextThemeWrapper
-import be.vinci.pfe.data.Allocation
+import be.vinci.pfe.model.dto.Allocation
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -18,9 +18,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.navigation.NavController
-import be.vinci.pfe.data.TimeOff
-import be.vinci.pfe.data.TimeOffStatus
+import be.vinci.pfe.model.dto.TimeOff
+import be.vinci.pfe.model.dto.TimeOffStatus
 import com.prolificinteractive.materialcalendarview.CalendarDay
 import com.prolificinteractive.materialcalendarview.MaterialCalendarView
 import org.threeten.bp.LocalDate
