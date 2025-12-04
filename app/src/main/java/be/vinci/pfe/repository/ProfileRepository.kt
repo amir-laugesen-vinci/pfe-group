@@ -26,14 +26,25 @@ class ProfileRepository(
     ): EmployeeDto {
         // 1. Récupérer côté Odoo
         val userDto: UserDto = profileApiService.getCurrentUser(uid, password)
-        val employeeDto: EmployeeDto = profileApiService.getEmployeeForCurrentUser(uid, password)
+        val fakeEmployee = EmployeeDto(
+            id = 42,
+            name = "Amir Laugesen",
+            workEmail = "amir.laugesen@example.com",
+            mobilePhone = "+32 478 11 22 33",
+            department = "IT & Digital Services",
+            workPhone = "",
+            manager = "",
+            imageBase64 = "",
+            userId = 12
+        )
+            //profileApiService.getEmployeeForCurrentUser(uid, password)
 
         // 2. Sauver en local
         userDao.insertOrUpdate(userDto.toEntity())
-        employeeDao.insertOrUpdate(employeeDto.toEntity())
+        employeeDao.insertOrUpdate(fakeEmployee.toEntity())
 
         // 3. Retourner l'employé courant
-        return employeeDto
+        return fakeEmployee
     }
 
     suspend fun getEmployeeById(id: Int): EmployeeDto? {
