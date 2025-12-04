@@ -4,11 +4,9 @@ import android.view.ContextThemeWrapper
 import be.vinci.pfe.data.Allocation
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -31,7 +29,6 @@ import java.util.Date
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(paddingValues: PaddingValues) {
-    // Données simulées (Vos compteurs)
     val allocations = listOf(
         Allocation("Congés Payés", 12, 25, "#2196F3"), // Bleu
         Allocation("Maladie", 5, 10, "#FF9800"),       // Orange
@@ -220,14 +217,12 @@ fun HomeScreen(paddingValues: PaddingValues) {
         )
 
         // LISTE DÉFILANTE
-        LazyColumn(
-            modifier = Modifier.fillMaxWidth().weight(1f),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            items(timeOffList) { timeOff ->
+        Column() {
+            timeOffList.forEach { timeOff ->
                 TimeOffItem(timeOff)
             }
         }
+
     }
 }
 @Composable
@@ -250,6 +245,14 @@ fun DataStatItem(label: String, value: String, valueColor: Color) {
 
 @Composable
 fun TimeOffItem(timeOff: TimeOff) {
+    val typeColor = when (timeOff.type) {
+        "Congés Payés" -> Color(0xFF2196F3) // Bleu
+        "Maladie" -> Color(0xFFFF9800)       // Orange
+        "Télétravail" -> Color(0xFF4CAF50)   // Vert
+        "Récupération" -> Color(0xFF9C27B0)  // Violet
+        else -> Color.Gray
+    }
+
     val statusColor = when (timeOff.status) {
         TimeOffStatus.APPROVED -> Color(0xFF4CAF50)
         TimeOffStatus.PENDING -> Color(0xFFFF9800)
@@ -257,11 +260,11 @@ fun TimeOffItem(timeOff: TimeOff) {
     }
     Card(
         elevation = CardDefaults.cardElevation(2.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+        colors = CardDefaults.cardColors(containerColor = Color(0xFFFDFAF3)),
+        modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)
     ) {
         Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(modifier = Modifier.width(4.dp).height(40.dp).background(statusColor, MaterialTheme.shapes.small))
+            Box(modifier = Modifier.width(4.dp).height(40.dp).background(typeColor, MaterialTheme.shapes.small))
             Spacer(modifier = Modifier.width(16.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(timeOff.type, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -274,6 +277,8 @@ fun TimeOffItem(timeOff: TimeOff) {
 
 fun getSampleTimeOffs(): List<TimeOff> {
     return listOf(
+        TimeOff(1, "Congés Payés", Date(), Date(), TimeOffStatus.APPROVED, "2 jours"),
+        TimeOff(2, "Télétravail", Date(), Date(), TimeOffStatus.PENDING, "1 jour"),
         TimeOff(1, "Congés Payés", Date(), Date(), TimeOffStatus.APPROVED, "2 jours"),
         TimeOff(2, "Télétravail", Date(), Date(), TimeOffStatus.PENDING, "1 jour")
     )
