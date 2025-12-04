@@ -13,48 +13,5 @@
 .externalNativeBuild
 .cxx
 local.properties
-
-# Android Studio / IntelliJ IDEA
+.kotlin/
 .idea/
-*.iml
-*.iws
-*.ipr
-out/
-.gradle/
-
-# Build outputs
-build/
-.m2/
-*.apk
-*.aar
-
-# Local properties
-local.properties
-gradle.properties
-
-# OS files
-.DS_Store
-Thumbs.db
-
-# Android NDK
-obj/
-
-# Gradle
-.gradle/
-gradle-app.setting
-!gradle-wrapper.jar
-
-# Misc
-*.log
-*.swp
-*.swo
-*~
-.classpath
-.project
-.settings/
-bin/
-gen/
-
-# Python
-__pycache__/
-*.pyc
