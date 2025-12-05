@@ -13,7 +13,9 @@ fun EmployeeDto.toEntity() = EmployeeEntity(
     imageBase64 = imageBase64,
     userId = userId,
     manager = manager,
-    department = department
+    department = department,
+    jobId = jobId,
+    jobTitle = jobTitle
 )
 
 // Entity -> DTO
@@ -26,5 +28,8 @@ fun EmployeeEntity.toDto() = EmployeeDto(
     imageBase64 = imageBase64,
     userId = userId,
     manager = manager,
-    department = department
+    department = department,
+    jobId = jobId,
+    jobTitle = jobTitle
+
 )
