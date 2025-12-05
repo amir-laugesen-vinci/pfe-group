@@ -7,7 +7,7 @@ import be.vinci.pfe.model.dto.TimeOffStatus
 import java.util.Calendar
 import java.util.Date
 
-class TimeOffViewModel : ViewModel() {
+class   TimeOffViewModel : ViewModel() {
 
     var timeOffs by mutableStateOf(listOf<TimeOff>())
         private set
