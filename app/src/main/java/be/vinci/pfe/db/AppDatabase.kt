@@ -1,0 +1,22 @@
+package be.vinci.pfe.db
+
+
+import androidx.room.Database
+import androidx.room.RoomDatabase
+import be.vinci.pfe.db.dao.EmployeeDao
+import be.vinci.pfe.db.dao.UserDao
+import be.vinci.pfe.db.UserEntity
+import be.vinci.pfe.db.EmployeeEntity
+
+@Database(
+    entities = [
+        EmployeeEntity::class,
+        UserEntity::class
+    ],
+    version = 1,
+    exportSchema = false
+)
+abstract class AppDatabase : RoomDatabase() {
+    abstract fun userDao(): UserDao
+    abstract fun employeeDao(): EmployeeDao
+}
