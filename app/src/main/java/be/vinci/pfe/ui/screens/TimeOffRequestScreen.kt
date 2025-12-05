@@ -167,7 +167,8 @@ fun TimeOffRequestScreen(
                     println("Envoi de la demande : $selectedType du $startDate au $endDate")
                     navController.popBackStack()
                 },
-                modifier = Modifier.fillMaxWidth().height(50.dp)
+                modifier = Modifier.fillMaxWidth().height(50.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFC9372E))
             ) {
                 Text("Envoyer la demande")
             }
