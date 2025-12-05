@@ -3,7 +3,6 @@ package be.vinci.pfe.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import be.vinci.pfe.repository.ProfileRepository
-import be.vinci.pfe.viewModel.HomeViewModel
 
 class HomeViewModelFactory(
     private val profileRepository: ProfileRepository,

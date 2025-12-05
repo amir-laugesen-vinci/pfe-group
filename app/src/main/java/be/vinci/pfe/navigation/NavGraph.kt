@@ -7,7 +7,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.NavController
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -22,7 +21,6 @@ import be.vinci.pfe.viewmodel.TimeOffViewModel
 @Composable
 fun MyNavGraph(navController: NavHostController, appContainer : AppContainer) {
     val timeOffViewModel: TimeOffViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
-
     NavHost(navController = navController, startDestination = "login") {
         composable("home") {
             print("Hello World")
