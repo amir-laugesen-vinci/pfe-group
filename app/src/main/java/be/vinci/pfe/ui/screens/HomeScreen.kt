@@ -1,6 +1,5 @@
 package be.vinci.pfe.ui.screens
 
-import be.vinci.pfe.model.dto.Allocation
 import be.vinci.pfe.ui.components.CustomCalendar
 import be.vinci.pfe.ui.components.TimeOffItem
 import androidx.compose.foundation.background
@@ -17,31 +16,28 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
-import be.vinci.pfe.model.dto.TimeOff
-import be.vinci.pfe.model.dto.TimeOffStatus
+import be.vinci.pfe.viewModel.HomeViewModel
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(paddingValues: PaddingValues, navController: NavController) {
-    val allocations = listOf(
-        Allocation("Congés Payés", 12, 25, "#2196F3"), // Bleu
-        Allocation("Maladie", 5, 10, "#FF9800"),       // Orange
-        Allocation("Télétravail", 45, 90, "#4CAF50")   // Vert
-    )
-
+fun HomeScreen(
+    paddingValues: PaddingValues,
+    navController: NavController,
+    viewModel: HomeViewModel = viewModel()
+) {
+    val allocations by viewModel.allocations.collectAsState()
+    val timeOffList by viewModel.timeOffs.collectAsState()
     val cardGradient = Brush.verticalGradient(
         colors = listOf(
             Color(0xFFC9372E),
             Color(0xFFFDFAF3) // Crème (Haut)
         )
     )
-    val timeOffList = remember { getSampleTimeOffs() }
-
-    // États pour gérer la sélection
     var expanded by remember { mutableStateOf(false) }
     var selectedAllocation by remember { mutableStateOf(allocations.first()) }
 
@@ -216,18 +212,6 @@ fun DataStatItem(label: String, value: String, valueColor: Color) {
         )
     }
 }
-
-
-
-fun getSampleTimeOffs(): List<TimeOff> {
-    return listOf(
-        TimeOff(1, "Congés Payés", Date(), Date(), TimeOffStatus.APPROVED, "2 jours"),
-        TimeOff(2, "Télétravail", Date(), Date(), TimeOffStatus.PENDING, "1 jour"),
-        TimeOff(1, "Congés Payés", Date(), Date(), TimeOffStatus.APPROVED, "2 jours"),
-        TimeOff(2, "Télétravail", Date(), Date(), TimeOffStatus.PENDING, "1 jour")
-    )
-}
-
 fun formatDate(date: Date): String {
     return SimpleDateFormat("dd MMM", Locale.getDefault()).format(date)
 }

@@ -8,6 +8,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import be.vinci.pfe.ui.screens.HomeScreen
+import be.vinci.pfe.viewModel.HomeViewModel
 
 @Composable
 fun MyNavGraph(navController: NavHostController) {
