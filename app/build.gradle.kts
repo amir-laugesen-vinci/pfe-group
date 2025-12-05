@@ -2,6 +2,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
+    id("org.jetbrains.kotlin.kapt") // Ajout du plugin KAPT pour Room
 }
 
 android {
@@ -35,10 +36,21 @@ android {
     }
     kotlinOptions {
         jvmTarget = "11"
-        freeCompilerArgs += "-opt-in=androidx.compose.material3.ExperimentalMaterial3Api"
+        freeCompilerArgs = listOf("-XXLanguage:+PropertyParamAnnotationDefaultTargetMode")
     }
     buildFeatures {
         compose = true
+    }
+
+    // Ajout d'une configuration de packaging pour éviter les conflits de ressources Java (META-INF)
+    packaging {
+        resources {
+            // Exclure le fichier META-INF/DEPENDENCIES qui est présent dans plusieurs dépendances
+            excludes += "META-INF/DEPENDENCIES"
+            // Optionnel: Ignorer d'autres fichiers META-INF fréquemment en conflit
+            excludes += "META-INF/NOTICE"
+            excludes += "META-INF/LICENSE"
+        }
     }
 }
 
@@ -54,6 +66,10 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended:1.7.6")
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3.adaptive.navigation.suite)
+    // Room: ajout du runtime et des extensions Kotlin, et utilisation de kapt pour le compiler
+    implementation(libs.androidx.room.runtime)
+    implementation(libs.androidx.room.ktx)
+    kapt(libs.androidx.room.compiler)
     implementation(libs.androidx.media3.exoplayer)
     implementation("androidx.appcompat:appcompat:1.7.1")
     implementation("com.google.android.material:material:1.13.0")
@@ -70,4 +86,11 @@ dependencies {
 
     // Navigation Dependency
     implementation("androidx.navigation:navigation-compose:2.9.6")
+
+    // Apache XML-RPC client for Odoo XML-RPC calls
+    implementation("org.apache.xmlrpc:xmlrpc-client:3.1.3")
+
+    implementation("androidx.compose.material:material-icons-extended")
+    implementation("androidx.compose.animation:animation")
+    implementation("org.apache.xmlrpc:xmlrpc-client:3.1.3")
 }

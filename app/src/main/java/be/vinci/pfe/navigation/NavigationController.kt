@@ -1,4 +1,6 @@
 package be.vinci.pfe.navigation
 
-class NavigationController {
+object NavRoutes {
+    const val LOGIN = "login"
+    const val HOME = "home"
 }
