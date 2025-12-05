@@ -1,7 +1,7 @@
 package be.vinci.pfe.ui.screens
 
-import android.view.ContextThemeWrapper
-import be.vinci.pfe.model.dto.Allocation
+import be.vinci.pfe.ui.components.CustomCalendar
+import be.vinci.pfe.ui.components.TimeOffItem
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -13,37 +13,31 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
-import be.vinci.pfe.model.dto.TimeOff
-import be.vinci.pfe.model.dto.TimeOffStatus
-import com.prolificinteractive.materialcalendarview.CalendarDay
-import com.prolificinteractive.materialcalendarview.MaterialCalendarView
-import org.threeten.bp.LocalDate
+import be.vinci.pfe.viewModel.HomeViewModel
+import java.text.SimpleDateFormat
 import java.util.Date
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(paddingValues: PaddingValues, navController: NavController) {
-    val allocations = listOf(
-        Allocation("Congés Payés", 12, 25, "#2196F3"), // Bleu
-        Allocation("Maladie", 5, 10, "#FF9800"),       // Orange
-        Allocation("Télétravail", 45, 90, "#4CAF50")   // Vert
-    )
-
+fun HomeScreen(
+    paddingValues: PaddingValues,
+    navController: NavController,
+    viewModel: HomeViewModel = viewModel()
+) {
+    val allocations by viewModel.allocations.collectAsState()
+    val timeOffList by viewModel.timeOffs.collectAsState()
     val cardGradient = Brush.verticalGradient(
         colors = listOf(
             Color(0xFFC9372E),
             Color(0xFFFDFAF3) // Crème (Haut)
         )
     )
-    val timeOffList = remember { getSampleTimeOffs() }
-
-    // États pour gérer la sélection
     var expanded by remember { mutableStateOf(false) }
     var selectedAllocation by remember { mutableStateOf(allocations.first()) }
 
@@ -165,34 +159,9 @@ fun HomeScreen(paddingValues: PaddingValues, navController: NavController) {
                 }
             }
         }
-
-        Card(
-            elevation = CardDefaults.cardElevation(4.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFFFDFAF3))
-        ) {
-            AndroidView(
-                factory = { context ->
-
-                    val contextThemeWrapper =
-                        ContextThemeWrapper(context, androidx.appcompat.R.style.Theme_AppCompat_Light)
-
-                    MaterialCalendarView(contextThemeWrapper).apply {
-                        state().edit()
-                            .setFirstDayOfWeek(org.threeten.bp.DayOfWeek.MONDAY)
-                            .commit()
-
-                        setShowOtherDates(MaterialCalendarView.SHOW_ALL)
-                        setSelectionColor(Color(0xFFC9372E).toArgb())
-
-                        val approvedDays = HashSet<CalendarDay>()
-                        approvedDays.add(CalendarDay.from(LocalDate.now().plusDays(2)))
-                        val pendingDays = HashSet<CalendarDay>()
-                        pendingDays.add(CalendarDay.from(LocalDate.now().plusDays(5)))
-                    }
-                },
-                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
-            )
-        }
+        CustomCalendar(
+            modifier = Modifier.fillMaxWidth()
+        )
 
         Spacer(modifier = Modifier.weight(1f))
 
@@ -233,7 +202,6 @@ fun HomeScreen(paddingValues: PaddingValues, navController: NavController) {
         ) {
             Text("Voir les approbations", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
         }
-        // ---------------------------------------------------------------------
 
         Text(
             text = "Mes demandes récentes",
@@ -242,11 +210,12 @@ fun HomeScreen(paddingValues: PaddingValues, navController: NavController) {
         )
 
         // LISTE DÉFILANTE
-        Column {
+        Column() {
             timeOffList.forEach { timeOff ->
                 TimeOffItem(timeOff)
             }
         }
+
     }
 }
 
@@ -267,63 +236,6 @@ fun DataStatItem(label: String, value: String, valueColor: Color) {
         )
     }
 }
-
-@Composable
-fun TimeOffItem(timeOff: TimeOff) {
-    val typeColor = when (timeOff.type) {
-        "Congés Payés" -> Color(0xFF2196F3)
-        "Maladie" -> Color(0xFFFF9800)
-        "Télétravail" -> Color(0xFF4CAF50)
-        "Récupération" -> Color(0xFF9C27B0)
-        else -> Color.Gray
-    }
-
-    val statusColor = when (timeOff.status) {
-        TimeOffStatus.APPROVED -> Color(0xFF4CAF50)
-        TimeOffStatus.PENDING -> Color(0xFFFF9800)
-        TimeOffStatus.REFUSED -> Color(0xFFF44336)
-    }
-    Card(
-        elevation = CardDefaults.cardElevation(2.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFFFDFAF3)),
-        modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)
-    ) {
-        Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .width(4.dp)
-                    .height(40.dp)
-                    .background(typeColor, MaterialTheme.shapes.small)
-            )
-            Spacer(modifier = Modifier.width(16.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(timeOff.type, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text(
-                    "${formatDate(timeOff.startDate)} - ${formatDate(timeOff.endDate)}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color.Gray
-                )
-            }
-            Text(
-                if (timeOff.status == TimeOffStatus.APPROVED) "Approuvé"
-                else if (timeOff.status == TimeOffStatus.PENDING) "En attente"
-                else "Refusé",
-                color = statusColor,
-                fontWeight = FontWeight.Bold
-            )
-        }
-    }
-}
-
-fun getSampleTimeOffs(): List<TimeOff> {
-    return listOf(
-        TimeOff(1, "Congés Payés", Date(), Date(), TimeOffStatus.APPROVED, "2 jours", "Sample Employee"),
-        TimeOff(2, "Télétravail", Date(), Date(), TimeOffStatus.PENDING, "1 jour", "Sample Employee"),
-        TimeOff(1, "Congés Payés", Date(), Date(), TimeOffStatus.APPROVED, "2 jours", "Sample Employee"),
-        TimeOff(2, "Télétravail", Date(), Date(), TimeOffStatus.PENDING, "1 jour", "Sample Employee")
-    )
-}
-
 fun formatDate(date: Date): String {
-    return java.text.SimpleDateFormat("dd MMM", java.util.Locale.getDefault()).format(date)
+    return SimpleDateFormat("dd MMM", Locale.getDefault()).format(date)
 }

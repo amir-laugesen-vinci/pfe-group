@@ -1,0 +1,21 @@
+package be.vinci.pfe.db.dao
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import be.vinci.pfe.db.EmployeeEntity
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface EmployeeDao {
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertOrUpdate(employee: EmployeeEntity)
+
+    @Query("SELECT * FROM employee WHERE id = :id LIMIT 1")
+    suspend fun getById(id: Int): EmployeeEntity?
+
+    @Query("SELECT * FROM employee WHERE id = :id LIMIT 1")
+    fun observeById(id: Int): Flow<EmployeeEntity?>
+}

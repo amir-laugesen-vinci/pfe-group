@@ -9,9 +9,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
-import be.vinci.pfe.ui.components.TimeOffItem
+import be.vinci.pfe.ui.components.TimeOffToApproveItem
 import be.vinci.pfe.viewmodel.TimeOffViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -42,7 +41,7 @@ fun ApprovalScreen(
         ) {
             LazyColumn {
                 items(requests) { req ->
-                    TimeOffItem(
+                    TimeOffToApproveItem(
                         timeOff = req,
                         onApprove = { vm.approveRequest(it) },
                         onReject = { vm.rejectRequest(it) }
