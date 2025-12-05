@@ -17,7 +17,9 @@ import org.threeten.bp.DayOfWeek
 
 @Composable
 fun CustomCalendar(
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    selectedDate: org.threeten.bp.LocalDate? = null, // La date à afficher
+    onDateClick: (org.threeten.bp.LocalDate) -> Unit = {} // L'action au clic
 ) {
     Card(
         elevation = CardDefaults.cardElevation(4.dp),
@@ -26,22 +28,27 @@ fun CustomCalendar(
     ) {
         AndroidView(
             factory = { context ->
-                // On force le thème clair pour avoir le texte noir correct
-                val contextThemeWrapper = ContextThemeWrapper(context, R.style.Theme_AppCompat_Light)
-
+                val contextThemeWrapper = ContextThemeWrapper(context, androidx.appcompat.R.style.Theme_AppCompat_Light)
                 MaterialCalendarView(contextThemeWrapper).apply {
-                    // Configuration du calendrier
-                    state().edit()
-                        .setFirstDayOfWeek(DayOfWeek.MONDAY)
-                        .commit()
-
+                    state().edit().setFirstDayOfWeek(DayOfWeek.MONDAY).commit()
                     setShowOtherDates(MaterialCalendarView.SHOW_ALL)
-                    setSelectionColor(Color(0xFFC9372E).toArgb()) // Votre Rouge
+                    setSelectionColor(Color(0xFFC9372E).toArgb())
+                    // Autres configs (flèches, etc.)
+
+                    // GESTION DU CLIC
+                    setOnDateChangedListener { _, date, _ ->
+                        onDateClick(date.date) // On renvoie la LocalDate
+                    }
                 }
             },
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 8.dp)
+            update = { view ->
+                // Mise à jour de la sélection si la date change de l'extérieur
+                if (selectedDate != null) {
+                    view.setSelectedDate(selectedDate)
+                    view.currentDate = com.prolificinteractive.materialcalendarview.CalendarDay.from(selectedDate)
+                }
+            },
+            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
         )
     }
 }

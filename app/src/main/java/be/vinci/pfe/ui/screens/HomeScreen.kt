@@ -1,6 +1,5 @@
 package be.vinci.pfe.ui.screens
 
-import android.view.ContextThemeWrapper
 import be.vinci.pfe.model.dto.Allocation
 import be.vinci.pfe.ui.components.CustomCalendar
 import be.vinci.pfe.ui.components.TimeOffItem
@@ -15,17 +14,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.navigation.NavController
-import androidx.navigation.NavHostController
 import be.vinci.pfe.model.dto.TimeOff
 import be.vinci.pfe.model.dto.TimeOffStatus
-import com.prolificinteractive.materialcalendarview.MaterialCalendarView
+import java.text.SimpleDateFormat
 import java.util.Date
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -166,7 +163,9 @@ fun HomeScreen(paddingValues: PaddingValues, navController: NavController) {
                 }
             }
         }
-        CustomCalendar(modifier = Modifier.fillMaxWidth())
+        CustomCalendar(
+            modifier = Modifier.fillMaxWidth()
+        )
 
         Spacer(modifier = Modifier.weight(1f))
 
@@ -230,5 +229,5 @@ fun getSampleTimeOffs(): List<TimeOff> {
 }
 
 fun formatDate(date: Date): String {
-    return java.text.SimpleDateFormat("dd MMM", java.util.Locale.getDefault()).format(date)
+    return SimpleDateFormat("dd MMM", Locale.getDefault()).format(date)
 }
