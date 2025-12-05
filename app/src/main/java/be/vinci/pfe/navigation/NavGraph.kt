@@ -8,6 +8,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import be.vinci.pfe.ui.screens.HomeScreen
 import be.vinci.pfe.ui.screens.ApprovalScreen
+import be.vinci.pfe.ui.screens.AssignTimeOffScreen
 
 @Composable
 fun MyNavGraph(navController: NavHostController) {
@@ -27,6 +28,9 @@ fun MyNavGraph(navController: NavHostController) {
         }
         composable("approval") {
             ApprovalScreen(navController = navController)
+        }
+        composable("assign-time-off") {
+            AssignTimeOffScreen(navController = navController)
         }
     }
 }

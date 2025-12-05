@@ -211,6 +211,16 @@ fun HomeScreen(paddingValues: PaddingValues, navController: NavController) {
             Text("Faire une demande", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
         }
 
+        Button(
+            onClick = { navController.navigate("assign-time-off") },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp),
+            shape = RoundedCornerShape(12.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFC9372E))
+        ) {
+            Text("Assigner un congé", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+        }
 
         // Navigation vers l’écran ApprovalScreen
         Button(
