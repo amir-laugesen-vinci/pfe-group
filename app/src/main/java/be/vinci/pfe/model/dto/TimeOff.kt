@@ -8,7 +8,8 @@ data class TimeOff(
     val startDate: Date,
     val endDate: Date,
     val status: TimeOffStatus,
-    val duration: String
+    val duration: String,
+    val employee: String?
 )
 
 enum class TimeOffStatus {
