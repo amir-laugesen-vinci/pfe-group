@@ -1,45 +1,38 @@
-package be.vinci.pfe.viewmodel
+package be.vinci.pfe.viewModel // ou votre package
 
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
-import be.vinci.pfe.model.dto.EmployeeDto
-import be.vinci.pfe.model.states.HomeState
-import be.vinci.pfe.repository.ProfileRepository
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.asStateFlow // <--- L'IMPORT MANQUANT EST ICI
+import be.vinci.pfe.model.dto.Allocation
+import be.vinci.pfe.model.dto.TimeOff
+import be.vinci.pfe.model.dto.TimeOffStatus
+import java.util.Date
 
-class HomeViewModel(
-    private val profileRepository: ProfileRepository,
-    private val employeeId: Int
-) : ViewModel() {
+class HomeViewModel : ViewModel() {
+    private val _allocations = MutableStateFlow<List<Allocation>>(emptyList())
+    val allocations = _allocations.asStateFlow() // Maintenant ça marche !
 
-    private val _state = MutableStateFlow(HomeState())
-    val state: StateFlow<HomeState> = _state
+    private val _timeOffs = MutableStateFlow<List<TimeOff>>(emptyList())
+    val timeOffs = _timeOffs.asStateFlow()
+
+
 
     init {
-        observeEmployee()
+        loadData()
     }
 
-    private fun observeEmployee() {
-        viewModelScope.launch {
-            try {
-                profileRepository
-                    .observeEmployeeById(employeeId)
-                    .collectLatest { employee: EmployeeDto? ->
-                        _state.value = _state.value.copy(
-                            isLoading = false,
-                            currentEmployee = employee,
-                            errorMessage = null
-                        )
-                    }
-            } catch (e: Exception) {
-                _state.value = _state.value.copy(
-                    isLoading = false,
-                    errorMessage = "Erreur lors du chargement du profil"
-                )
-            }
-        }
+    fun loadData() {
+        // Simulation de chargement
+        _allocations.value = listOf(
+            Allocation("Congés Payés", 12, 25, "#2196F3"),
+            Allocation("Maladie", 5, 10, "#FF9800")
+        )
+
+        _timeOffs.value = listOf(
+            TimeOff(1, "Congés Payés", Date(), Date(), TimeOffStatus.APPROVED, "2 jours"),
+            TimeOff(2, "Télétravail", Date(), Date(), TimeOffStatus.PENDING, "1 jour"),
+            TimeOff(1, "Congés Payés", Date(), Date(), TimeOffStatus.APPROVED, "2 jours"),
+            TimeOff(2, "Télétravail", Date(), Date(), TimeOffStatus.PENDING, "1 jour")
+        )
     }
 }
