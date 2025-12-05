@@ -1,4 +1,4 @@
-package be.vinci.pfe.viewModel // ou votre package
+package be.vinci.pfe.viewmodel
 
 import androidx.lifecycle.ViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
