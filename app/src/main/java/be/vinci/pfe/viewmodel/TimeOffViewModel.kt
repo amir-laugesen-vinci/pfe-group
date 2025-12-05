@@ -53,4 +53,16 @@ class TimeOffViewModel : ViewModel() {
             )
         )
     }
+
+    fun approveRequest(id: Int) {
+        timeOffs = timeOffs.map {
+            if (it.id == id) it.copy(status = TimeOffStatus.APPROVED) else it
+        }
+    }
+
+    fun rejectRequest(id: Int) {
+        timeOffs = timeOffs.map {
+            if (it.id == id) it.copy(status = TimeOffStatus.REFUSED) else it
+        }
+    }
 }

@@ -19,7 +19,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.navigation.NavController
-import androidx.navigation.NavHostController
 import be.vinci.pfe.model.dto.TimeOff
 import be.vinci.pfe.model.dto.TimeOffStatus
 import com.prolificinteractive.materialcalendarview.CalendarDay
@@ -166,6 +165,7 @@ fun HomeScreen(paddingValues: PaddingValues, navController: NavController) {
                 }
             }
         }
+
         Card(
             elevation = CardDefaults.cardElevation(4.dp),
             colors = CardDefaults.cardColors(containerColor = Color(0xFFFDFAF3))
@@ -211,6 +211,20 @@ fun HomeScreen(paddingValues: PaddingValues, navController: NavController) {
             Text("Faire une demande", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
         }
 
+
+        // Navigation vers l’écran ApprovalScreen
+        Button(
+            onClick = { navController.navigate("approval") },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp),
+            shape = RoundedCornerShape(12.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFC9372E))
+        ) {
+            Text("Voir les approbations", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        }
+        // ---------------------------------------------------------------------
+
         Text(
             text = "Mes demandes récentes",
             style = MaterialTheme.typography.titleLarge,
@@ -218,14 +232,14 @@ fun HomeScreen(paddingValues: PaddingValues, navController: NavController) {
         )
 
         // LISTE DÉFILANTE
-        Column() {
+        Column {
             timeOffList.forEach { timeOff ->
                 TimeOffItem(timeOff)
             }
         }
-
     }
 }
+
 @Composable
 fun DataStatItem(label: String, value: String, valueColor: Color) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -247,10 +261,10 @@ fun DataStatItem(label: String, value: String, valueColor: Color) {
 @Composable
 fun TimeOffItem(timeOff: TimeOff) {
     val typeColor = when (timeOff.type) {
-        "Congés Payés" -> Color(0xFF2196F3) // Bleu
-        "Maladie" -> Color(0xFFFF9800)       // Orange
-        "Télétravail" -> Color(0xFF4CAF50)   // Vert
-        "Récupération" -> Color(0xFF9C27B0)  // Violet
+        "Congés Payés" -> Color(0xFF2196F3)
+        "Maladie" -> Color(0xFFFF9800)
+        "Télétravail" -> Color(0xFF4CAF50)
+        "Récupération" -> Color(0xFF9C27B0)
         else -> Color.Gray
     }
 
@@ -265,13 +279,28 @@ fun TimeOffItem(timeOff: TimeOff) {
         modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)
     ) {
         Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(modifier = Modifier.width(4.dp).height(40.dp).background(typeColor, MaterialTheme.shapes.small))
+            Box(
+                modifier = Modifier
+                    .width(4.dp)
+                    .height(40.dp)
+                    .background(typeColor, MaterialTheme.shapes.small)
+            )
             Spacer(modifier = Modifier.width(16.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(timeOff.type, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text("${formatDate(timeOff.startDate)} - ${formatDate(timeOff.endDate)}", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                Text(
+                    "${formatDate(timeOff.startDate)} - ${formatDate(timeOff.endDate)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.Gray
+                )
             }
-            Text(if(timeOff.status == TimeOffStatus.APPROVED) "Approuvé" else if(timeOff.status == TimeOffStatus.PENDING) "En attente" else "Refusé", color = statusColor, fontWeight = FontWeight.Bold)
+            Text(
+                if (timeOff.status == TimeOffStatus.APPROVED) "Approuvé"
+                else if (timeOff.status == TimeOffStatus.PENDING) "En attente"
+                else "Refusé",
+                color = statusColor,
+                fontWeight = FontWeight.Bold
+            )
         }
     }
 }
