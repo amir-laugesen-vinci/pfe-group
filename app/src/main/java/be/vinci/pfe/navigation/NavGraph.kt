@@ -10,13 +10,17 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import be.vinci.pfe.ui.screens.ApprovalScreen
+import be.vinci.pfe.ui.screens.AssignTimeOffScreen
 import be.vinci.pfe.ui.screens.HomeScreen
 import be.vinci.pfe.ui.screens.LoginScreen
 import be.vinci.pfe.viewmodel.LoginViewModel
 import be.vinci.pfe.viewmodel.LoginViewModelFactory
+import be.vinci.pfe.viewmodel.TimeOffViewModel
 
 @Composable
 fun MyNavGraph(navController: NavHostController, appContainer : AppContainer) {
+    val timeOffViewModel: TimeOffViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
     NavHost(navController = navController, startDestination = "login") {
         composable("home") {
             print("Hello World")
@@ -40,6 +44,18 @@ fun MyNavGraph(navController: NavHostController, appContainer : AppContainer) {
                 onPasswordChanged = viewModel::onPasswordChanged,
                 onLoginClicked = viewModel::onLoginClicked,
                 navController = navController
+            )
+        }
+        composable("approval") {
+            ApprovalScreen(
+                navController = navController,
+                vm = timeOffViewModel
+            )
+        }
+        composable("assign-time-off") {
+            AssignTimeOffScreen(
+                navController = navController,
+                timeOffViewModel = timeOffViewModel
             )
         }
     }

@@ -180,6 +180,29 @@ fun HomeScreen(
             Text("Faire une demande", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
         }
 
+        Button(
+            onClick = { navController.navigate("assign-time-off") },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp),
+            shape = RoundedCornerShape(12.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFC9372E))
+        ) {
+            Text("Assigner un congé", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+        }
+
+        // Navigation vers l’écran ApprovalScreen
+        Button(
+            onClick = { navController.navigate("approval") },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp),
+            shape = RoundedCornerShape(12.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFC9372E))
+        ) {
+            Text("Voir les approbations", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        }
+
         Text(
             text = "Mes demandes récentes",
             style = MaterialTheme.typography.titleLarge,
@@ -195,6 +218,7 @@ fun HomeScreen(
 
     }
 }
+
 @Composable
 fun DataStatItem(label: String, value: String, valueColor: Color) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {

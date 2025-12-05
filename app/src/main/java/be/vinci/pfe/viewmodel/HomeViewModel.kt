@@ -29,10 +29,10 @@ class HomeViewModel : ViewModel() {
         )
 
         _timeOffs.value = listOf(
-            TimeOff(1, "Congés Payés", Date(), Date(), TimeOffStatus.APPROVED, "2 jours"),
-            TimeOff(2, "Télétravail", Date(), Date(), TimeOffStatus.PENDING, "1 jour"),
-            TimeOff(1, "Congés Payés", Date(), Date(), TimeOffStatus.APPROVED, "2 jours"),
-            TimeOff(2, "Télétravail", Date(), Date(), TimeOffStatus.PENDING, "1 jour")
+            TimeOff(1, "Congés Payés", Date(), Date(), TimeOffStatus.APPROVED, "2 jours", "Sample Employee"),
+            TimeOff(2, "Télétravail", Date(), Date(), TimeOffStatus.PENDING, "1 jour", "Sample Employee"),
+            TimeOff(1, "Congés Payés", Date(), Date(), TimeOffStatus.APPROVED, "2 jours", "Sample Employee"),
+            TimeOff(2, "Télétravail", Date(), Date(), TimeOffStatus.PENDING, "1 jour", "Sample Employee")
         )
     }
 }
