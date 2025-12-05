@@ -72,9 +72,9 @@ class LoginViewModel(
                 isLoggedIn = true
             )
 
-            _navigation.emit(
-                LoginNavigation.ToHome(employeeId = employeeDto.id)
-            )
+//            _navigation.emit(
+//                LoginNavigation.ToHome(employeeId = employeeDto.id)
+//            )
         }
     }
     private fun setError(message: String) {
