@@ -18,7 +18,7 @@ import be.vinci.pfe.viewmodel.TimeOffViewModel
 @Composable
 fun ApprovalScreen(
     navController: NavController,
-    vm: TimeOffViewModel = viewModel()
+    vm: TimeOffViewModel
 ) {
     val requests = vm.timeOffs
 

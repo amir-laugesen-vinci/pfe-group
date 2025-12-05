@@ -65,4 +65,24 @@ class TimeOffViewModel : ViewModel() {
             if (it.id == id) it.copy(status = TimeOffStatus.REFUSED) else it
         }
     }
+
+    fun assignTimeOff(
+        type: String,
+        startDate: Date,
+        endDate: Date,
+        duration: String,
+        employee: String
+    ) {
+        val newId = (timeOffs.maxOfOrNull { it.id } ?: 0) + 1
+        val newTimeOff = TimeOff(
+            id = newId,
+            type = type,
+            startDate = startDate,
+            endDate = endDate,
+            status = TimeOffStatus.APPROVED,
+            duration = duration,
+            employee = employee
+        )
+        timeOffs = timeOffs + newTimeOff
+    }
 }

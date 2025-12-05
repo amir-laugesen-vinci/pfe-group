@@ -8,45 +8,37 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
+import be.vinci.pfe.viewmodel.TimeOffViewModel
 import org.threeten.bp.Instant
 import org.threeten.bp.ZoneId
 import org.threeten.bp.LocalDate
 import org.threeten.bp.format.DateTimeFormatter
-import java.util.Locale
+import java.util.*
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.TextButton
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AssignTimeOffScreen(
     navController: NavController,
-    dateMillis: Long? = null
+    timeOffViewModel: TimeOffViewModel
 ) {
-
-    val initialDate = remember(dateMillis) {
-        try {
-            if (dateMillis != null && dateMillis > 0) {
-                Instant.ofEpochMilli(dateMillis).atZone(ZoneId.systemDefault()).toLocalDate()
-            } else {
-                LocalDate.now()
-            }
-        } catch (e: Exception) {
-            LocalDate.now()
-        }
-    }
-
     val today = remember { LocalDate.now() }
     val dateFormatter = remember { DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.FRANCE) }
 
-    var startDate by remember { mutableStateOf(initialDate) }
-    var endDate by remember { mutableStateOf(initialDate) }
+    var startDate by remember { mutableStateOf(today) }
+    var endDate by remember { mutableStateOf(today) }
 
     var expandedType by remember { mutableStateOf(false) }
     var selectedType by remember { mutableStateOf("Congés Payés") }
     val leaveTypes = listOf("Congés Payés", "Maladie", "Télétravail", "Récupération")
 
     var expandedEmployee by remember { mutableStateOf(false) }
-    var selectedEmployee by remember { mutableStateOf("Nina Baudrier") }
-    val employees = listOf("Nina Baudrier", "Marc Delvigne", "Jane Morel", "Paul Martin")
+    var selectedEmployee by remember { mutableStateOf("Alice Dupont") }
+    val employees = listOf("Alice Dupont", "Bob Martin", "Charlie Leroy", "Diana Morel")
 
     var description by remember { mutableStateOf("") }
 
@@ -78,38 +70,6 @@ fun AssignTimeOffScreen(
         ) {
 
             ExposedDropdownMenuBox(
-                expanded = expandedEmployee,
-                onExpandedChange = { expandedEmployee = it }
-            ) {
-                OutlinedTextField(
-                    value = selectedEmployee,
-                    onValueChange = {},
-                    readOnly = true,
-                    label = { Text("Employé") },
-                    trailingIcon = {
-                        ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedEmployee)
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .menuAnchor()
-                )
-                ExposedDropdownMenu(
-                    expanded = expandedEmployee,
-                    onDismissRequest = { expandedEmployee = false }
-                ) {
-                    employees.forEach { employee ->
-                        DropdownMenuItem(
-                            text = { Text(employee) },
-                            onClick = {
-                                selectedEmployee = employee
-                                expandedEmployee = false
-                            }
-                        )
-                    }
-                }
-            }
-
-            ExposedDropdownMenuBox(
                 expanded = expandedType,
                 onExpandedChange = { expandedType = it }
             ) {
@@ -121,9 +81,7 @@ fun AssignTimeOffScreen(
                     trailingIcon = {
                         ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedType)
                     },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .menuAnchor()
+                    modifier = Modifier.fillMaxWidth().menuAnchor()
                 )
                 ExposedDropdownMenu(
                     expanded = expandedType,
@@ -141,9 +99,37 @@ fun AssignTimeOffScreen(
                 }
             }
 
+            ExposedDropdownMenuBox(
+                expanded = expandedEmployee,
+                onExpandedChange = { expandedEmployee = it }
+            ) {
+                OutlinedTextField(
+                    value = selectedEmployee,
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text("Employé") },
+                    trailingIcon = {
+                        ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedEmployee)
+                    },
+                    modifier = Modifier.fillMaxWidth().menuAnchor()
+                )
+                ExposedDropdownMenu(
+                    expanded = expandedEmployee,
+                    onDismissRequest = { expandedEmployee = false }
+                ) {
+                    employees.forEach { emp ->
+                        DropdownMenuItem(
+                            text = { Text(emp) },
+                            onClick = {
+                                selectedEmployee = emp
+                                expandedEmployee = false
+                            }
+                        )
+                    }
+                }
+            }
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-
                 OutlinedTextField(
                     value = startDate.format(dateFormatter),
                     onValueChange = {},
@@ -151,12 +137,11 @@ fun AssignTimeOffScreen(
                     readOnly = true,
                     trailingIcon = {
                         IconButton(onClick = { showStartDatePicker = true }) {
-                            Icon(Icons.Filled.DateRange, contentDescription = "Sélectionner date début")
+                            Icon(Icons.Filled.DateRange, contentDescription = "Sélectionner date de début")
                         }
                     },
                     modifier = Modifier.weight(1f)
                 )
-
                 OutlinedTextField(
                     value = endDate.format(dateFormatter),
                     onValueChange = {},
@@ -164,7 +149,7 @@ fun AssignTimeOffScreen(
                     readOnly = true,
                     trailingIcon = {
                         IconButton(onClick = { showEndDatePicker = true }) {
-                            Icon(Icons.Filled.DateRange, contentDescription = "Sélectionner date fin")
+                            Icon(Icons.Filled.DateRange, contentDescription = "Sélectionner date de fin")
                         }
                     },
                     modifier = Modifier.weight(1f)
@@ -183,7 +168,26 @@ fun AssignTimeOffScreen(
 
             Button(
                 onClick = {
-                    println("Assignation: $selectedEmployee - $selectedType du $startDate au $endDate")
+                    // Calculer la durée en jours avec ThreeTenBP
+                    val duration = "${org.threeten.bp.temporal.ChronoUnit.DAYS.between(startDate, endDate) + 1} jour(s)"
+
+                    // Extension pour convertir un LocalDate ThreeTenBP en java.util.Date
+                    fun org.threeten.bp.LocalDate.toDate(): Date {
+                        val zonedDateTime = this.atStartOfDay(org.threeten.bp.ZoneId.systemDefault())
+                        val millis = zonedDateTime.toInstant().toEpochMilli()
+                        return Date(millis)
+                    }
+
+                    val startDateDate = startDate.toDate()
+                    val endDateDate = endDate.toDate()
+                    // Appel du ViewModel
+                    timeOffViewModel.assignTimeOff(
+                        type = selectedType,
+                        startDate = startDateDate,
+                        endDate = endDateDate,
+                        duration = duration,
+                        employee = selectedEmployee
+                    )
                     navController.popBackStack()
                 },
                 modifier = Modifier.fillMaxWidth().height(50.dp)
@@ -199,41 +203,40 @@ fun AssignTimeOffScreen(
             confirmButton = {
                 TextButton(onClick = {
                     startDatePickerState.selectedDateMillis?.let { millis ->
-                        val selected = Instant.ofEpochMilli(millis).atZone(ZoneId.of("UTC")).toLocalDate()
-                        if (!selected.isBefore(today)) {
-                            startDate = selected
-                            if (endDate.isBefore(selected)) endDate = selected
-                            showStartDatePicker = false
-                        }
+                        startDate = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDate()
+                        if (endDate.isBefore(startDate)) endDate = startDate
+                        showStartDatePicker = false
                     }
                 }) { Text("OK") }
             },
-            dismissButton = { TextButton(onClick = { showStartDatePicker = false }) { Text("Annuler") } }
+            dismissButton = {
+                TextButton(onClick = { showStartDatePicker = false }) { Text("Annuler") }
+            }
         ) {
             DatePicker(state = startDatePickerState)
         }
     }
 
     if (showEndDatePicker) {
-        val endPickerState = rememberDatePickerState(
-            initialSelectedDateMillis = startDate.atStartOfDay(ZoneId.of("UTC")).toInstant().toEpochMilli()
+        val endDatePickerState = rememberDatePickerState(
+            initialSelectedDateMillis = endDate.atStartOfDay(ZoneId.of("UTC")).toInstant().toEpochMilli()
         )
         DatePickerDialog(
             onDismissRequest = { showEndDatePicker = false },
             confirmButton = {
                 TextButton(onClick = {
-                    endPickerState.selectedDateMillis?.let { millis ->
-                        val selected = Instant.ofEpochMilli(millis).atZone(ZoneId.of("UTC")).toLocalDate()
-                        if (!selected.isBefore(startDate)) {
-                            endDate = selected
-                            showEndDatePicker = false
-                        }
+                    endDatePickerState.selectedDateMillis?.let { millis ->
+                        val selected = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDate()
+                        if (!selected.isBefore(startDate)) endDate = selected
+                        showEndDatePicker = false
                     }
                 }) { Text("OK") }
             },
-            dismissButton = { TextButton(onClick = { showEndDatePicker = false }) { Text("Annuler") } }
+            dismissButton = {
+                TextButton(onClick = { showEndDatePicker = false }) { Text("Annuler") }
+            }
         ) {
-            DatePicker(state = endPickerState)
+            DatePicker(state = endDatePickerState)
         }
     }
 }
