@@ -20,3 +20,6 @@ fun Map<String, Any?>.string(field: String): String? =
 
 fun Map<String, Any?>.int(field: String): Int? =
     (this[field] as? Number)?.toInt()
+
+fun Map<String, Any?>.double(field: String): Double? =
+    (this[field] as? Number)?.toDouble()
