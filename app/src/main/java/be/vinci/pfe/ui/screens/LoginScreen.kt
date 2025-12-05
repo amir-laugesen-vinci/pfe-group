@@ -51,6 +51,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.navigation.NavHostController
 import be.vinci.pfe.model.states.LoginState
 
 // Palette locale (tu peux les migrer dans le thème plus tard)
@@ -66,7 +67,8 @@ fun LoginScreen(
     state: LoginState,
     onEmailChanged: (String) -> Unit,
     onPasswordChanged: (String) -> Unit,
-    onLoginClicked: () -> Unit
+    onLoginClicked: () -> Unit,
+    navController: NavHostController
 ) {
     // Juste pour l’affichage (toggle oeil), pas dans le state global
     var passwordVisible by remember { mutableStateOf(false) }
@@ -74,6 +76,13 @@ fun LoginScreen(
     // Apparition de la carte
     var contentVisible by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { contentVisible = true }
+    LaunchedEffect(state.isLoggedIn) {
+        if (state.isLoggedIn) {
+            navController.navigate("home") {
+                popUpTo("login") { inclusive = true } // enlever l'écran login du back stack
+            }
+        }
+    }
 
     // Animation du bouton en fonction du loading
     val buttonScale by animateFloatAsState(
