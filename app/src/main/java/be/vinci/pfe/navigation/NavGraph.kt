@@ -14,6 +14,7 @@ import be.vinci.pfe.ui.screens.HomeScreen
 import be.vinci.pfe.ui.screens.LoginScreen
 import be.vinci.pfe.viewmodel.LoginViewModel
 import be.vinci.pfe.viewmodel.LoginViewModelFactory
+import be.vinci.pfe.viewModel.HomeViewModel
 
 @Composable
 fun MyNavGraph(navController: NavHostController, appContainer : AppContainer) {

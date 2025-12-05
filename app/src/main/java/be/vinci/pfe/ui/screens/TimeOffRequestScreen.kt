@@ -5,8 +5,10 @@ import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
+import be.vinci.pfe.ui.components.CustomCalendar
 import org.threeten.bp.Instant
 import org.threeten.bp.ZoneId
 import org.threeten.bp.LocalDate
@@ -19,6 +21,7 @@ fun TimeOffRequestScreen(
     navController: NavController,
     dateMillis: Long?
 ) {
+    val appBackgroundColor = Color(0xFFFDFAF3)
     // 1. Conversion de la date reçue (ou Aujourd'hui par défaut)
     val initialDate = remember(dateMillis) {
         try {
@@ -32,7 +35,6 @@ fun TimeOffRequestScreen(
         }
     }
 
-    val today = remember { LocalDate.now() }
     val dateFormatter = remember { DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.FRANCE) }
 
     // 2. États du formulaire
@@ -62,7 +64,10 @@ fun TimeOffRequestScreen(
                     IconButton(onClick = { navController.popBackStack() }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Retour")
                     }
-                }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = appBackgroundColor
+                )
             )
         }
     ) { paddingValues ->
@@ -162,7 +167,8 @@ fun TimeOffRequestScreen(
                     println("Envoi de la demande : $selectedType du $startDate au $endDate")
                     navController.popBackStack()
                 },
-                modifier = Modifier.fillMaxWidth().height(50.dp)
+                modifier = Modifier.fillMaxWidth().height(50.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFC9372E))
             ) {
                 Text("Envoyer la demande")
             }
@@ -171,26 +177,24 @@ fun TimeOffRequestScreen(
 
     // DatePicker pour la date de début
     if (showStartDatePicker) {
+        var tempSelectedDate by remember { mutableStateOf(startDate) }
+
         DatePickerDialog(
             onDismissRequest = { showStartDatePicker = false },
+            colors = DatePickerDefaults.colors(containerColor = appBackgroundColor),
             confirmButton = {
                 TextButton(
                     onClick = {
-                        startDatePickerState.selectedDateMillis?.let { millis ->
-                            val selectedDate = Instant.ofEpochMilli(millis)
-                                .atZone(ZoneId.of("UTC"))
-                                .toLocalDate()
+                        val selectedDate = tempSelectedDate
 
-                            // Vérifier que la date n'est pas avant aujourd'hui
-                            if (!selectedDate.isBefore(today)) {
-                                startDate = selectedDate
+                        if (!selectedDate.isBefore(LocalDate.now())) {
+                            startDate = selectedDate
 
-                                // Ajuster endDate si nécessaire
-                                if (endDate.isBefore(selectedDate)) {
-                                    endDate = selectedDate
-                                }
-                                showStartDatePicker = false
+                            // Ajuster endDate si nécessaire
+                            if (endDate.isBefore(selectedDate)) {
+                                endDate = selectedDate
                             }
+                            showStartDatePicker = false
                         }
                     }
                 ) {
@@ -203,31 +207,31 @@ fun TimeOffRequestScreen(
                 }
             }
         ) {
-            DatePicker(state = startDatePickerState)
+            // 2. On remplace le DatePicker natif par VOTRE composant
+            CustomCalendar(
+                selectedDate = tempSelectedDate,
+                onDateClick = { newDate ->
+                    tempSelectedDate = newDate // On met à jour la variable temporaire
+                }
+            )
         }
     }
 
     if (showEndDatePicker) {
-        // Create the state here with the current startDate
-        val currentEndDatePickerState = rememberDatePickerState(
-            initialSelectedDateMillis = startDate.atStartOfDay(ZoneId.of("UTC")).toInstant().toEpochMilli()
-        )
+        // 1. Variable temporaire initialisée avec la date de fin actuelle
+        var tempSelectedDate by remember { mutableStateOf(endDate) }
 
         DatePickerDialog(
             onDismissRequest = { showEndDatePicker = false },
             confirmButton = {
                 TextButton(
                     onClick = {
-                        currentEndDatePickerState.selectedDateMillis?.let { millis ->
-                            val selectedDate = Instant.ofEpochMilli(millis)
-                                .atZone(ZoneId.of("UTC"))
-                                .toLocalDate()
-
-                            // Vérifier que la date n'est pas avant startDate
-                            if (!selectedDate.isBefore(startDate)) {
-                                endDate = selectedDate
-                                showEndDatePicker = false
-                            }
+                        // 2. Validation : On vérifie que la date choisie n'est pas avant la date de début
+                        if (!tempSelectedDate.isBefore(startDate)) {
+                            endDate = tempSelectedDate
+                            showEndDatePicker = false
+                        } else {
+                            // Optionnel : Vous pourriez afficher un Toast ou mettre le texte en rouge ici
                         }
                     }
                 ) {
@@ -240,7 +244,13 @@ fun TimeOffRequestScreen(
                 }
             }
         ) {
-            DatePicker(state = currentEndDatePickerState)
+            // 3. On remplace le DatePicker natif par VOTRE CustomCalendar
+            CustomCalendar(
+                selectedDate = tempSelectedDate,
+                onDateClick = { newDate ->
+                    tempSelectedDate = newDate
+                }
+            )
         }
     }
 }
