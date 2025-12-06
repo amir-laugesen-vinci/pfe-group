@@ -21,7 +21,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import be.vinci.pfe.model.dto.TimeOff
 import be.vinci.pfe.model.dto.TimeOffStatus
-import be.vinci.pfe.ui.screens.formatDate
 
 @Composable
 fun TimeOffItem(timeOff: TimeOff) {
@@ -38,19 +37,49 @@ fun TimeOffItem(timeOff: TimeOff) {
         TimeOffStatus.PENDING -> Color(0xFFFF9800)
         TimeOffStatus.REFUSED -> Color(0xFFF44336)
     }
+
     Card(
         elevation = CardDefaults.cardElevation(2.dp),
         colors = CardDefaults.cardColors(containerColor = Color(0xFFFDFAF3)),
-        modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 10.dp)
     ) {
         Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(modifier = Modifier.width(4.dp).height(40.dp).background(typeColor, MaterialTheme.shapes.small))
+            Box(
+                modifier = Modifier
+                    .width(4.dp)
+                    .height(40.dp)
+                    .background(typeColor, MaterialTheme.shapes.small)
+            )
             Spacer(modifier = Modifier.width(16.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(timeOff.type, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text("${formatDate(timeOff.startDate)} - ${formatDate(timeOff.endDate)}", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                Text(
+                    text = timeOff.type,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                // Appel de la fonction locale formatDate
+                Text(
+                    text = "${formatDate(timeOff.startDate)} - ${formatDate(timeOff.endDate)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.Gray
+                )
             }
-            Text(if(timeOff.status == TimeOffStatus.APPROVED) "Approuvé" else if(timeOff.status == TimeOffStatus.PENDING) "En attente" else "Refusé", color = statusColor, fontWeight = FontWeight.Bold)
+            Text(
+                text = when (timeOff.status) {
+                    TimeOffStatus.APPROVED -> "Approuvé"
+                    TimeOffStatus.PENDING -> "En attente"
+                    TimeOffStatus.REFUSED -> "Refusé"
+                },
+                color = statusColor,
+                fontWeight = FontWeight.Bold
+            )
         }
     }
+}
+
+// Fonction utilitaire compatible avec java.util.Date
+private fun formatDate(date: java.util.Date): String {
+    return java.text.SimpleDateFormat("dd MMM", java.util.Locale.getDefault()).format(date)
 }

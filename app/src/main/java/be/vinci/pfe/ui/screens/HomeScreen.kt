@@ -1,7 +1,5 @@
 package be.vinci.pfe.ui.screens
 
-import be.vinci.pfe.ui.components.CustomCalendar
-import be.vinci.pfe.ui.components.TimeOffItem
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -18,10 +16,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
+import be.vinci.pfe.ui.components.CustomCalendar
+import be.vinci.pfe.ui.components.TimeOffItem
 import be.vinci.pfe.viewmodel.HomeViewModel
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import org.threeten.bp.ZoneId // Nécessaire pour convertir les dates du calendrier
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -32,14 +30,26 @@ fun HomeScreen(
 ) {
     val allocations by viewModel.allocations.collectAsState()
     val timeOffList by viewModel.timeOffs.collectAsState()
+
     val cardGradient = Brush.verticalGradient(
         colors = listOf(
             Color(0xFFC9372E),
             Color(0xFFFDFAF3) // Crème (Haut)
         )
     )
+
     var expanded by remember { mutableStateOf(false) }
-    var selectedAllocation by remember { mutableStateOf(allocations.first()) }
+
+    // MODIFICATION 1 : Sécurité anti-crash au démarrage
+    // On utilise firstOrNull pour ne pas planter si la liste est vide au chargement
+    var selectedAllocation by remember { mutableStateOf(allocations.firstOrNull()) }
+
+    // Dès que les allocations arrivent (réseau), on met à jour la sélection par défaut
+    LaunchedEffect(allocations) {
+        if (selectedAllocation == null && allocations.isNotEmpty()) {
+            selectedAllocation = allocations.first()
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -78,89 +88,111 @@ fun HomeScreen(
                     color = Color.DarkGray
                 )
 
-                // 2. MENU DÉROULANT (SÉLECTEUR)
-                ExposedDropdownMenuBox(
-                    expanded = expanded,
-                    onExpandedChange = { expanded = !expanded },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    OutlinedTextField(
-                        value = selectedAllocation.type,
-                        onValueChange = {},
-                        readOnly = true,
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-                        colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(
-                            unfocusedBorderColor = MaterialTheme.colorScheme.primary,
-                            focusedBorderColor = MaterialTheme.colorScheme.primary
-                        ),
-                        modifier = Modifier
-                            .menuAnchor()
-                            .fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp)
-                    )
+                // On n'affiche le contenu que si on a des données
+                if (selectedAllocation != null) {
+                    val currentAlloc = selectedAllocation!!
 
-                    ExposedDropdownMenu(
+                    // 2. MENU DÉROULANT (SÉLECTEUR)
+                    ExposedDropdownMenuBox(
                         expanded = expanded,
-                        onDismissRequest = { expanded = false }
+                        onExpandedChange = { expanded = !expanded },
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        allocations.forEach { allocation ->
-                            DropdownMenuItem(
-                                text = { Text(allocation.type) },
-                                onClick = {
-                                    selectedAllocation = allocation
-                                    expanded = false
-                                }
+                        OutlinedTextField(
+                            value = currentAlloc.type,
+                            onValueChange = {},
+                            readOnly = true,
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+                            colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(
+                                unfocusedBorderColor = MaterialTheme.colorScheme.primary,
+                                focusedBorderColor = MaterialTheme.colorScheme.primary
+                            ),
+                            modifier = Modifier
+                                .menuAnchor()
+                                .fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp)
+                        )
+
+                        ExposedDropdownMenu(
+                            expanded = expanded,
+                            onDismissRequest = { expanded = false }
+                        ) {
+                            allocations.forEach { allocation ->
+                                DropdownMenuItem(
+                                    text = { Text(allocation.type) },
+                                    onClick = {
+                                        selectedAllocation = allocation
+                                        expanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+
+                    // 3. STATISTIQUES (GRILLE 2x2)
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        // Ligne Haut
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceEvenly
+                        ) {
+                            DataStatItem(
+                                label = "Restants",
+                                value = "${currentAlloc.remaining}",
+                                valueColor = Color.Black
+                            )
+                            DataStatItem(
+                                label = "Total",
+                                value = "${currentAlloc.total}",
+                                valueColor = Color.Black
+                            )
+                        }
+
+                        Divider(color = Color.LightGray, thickness = 0.5.dp)
+
+                        val used = currentAlloc.total - currentAlloc.remaining
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceEvenly
+                        ) {
+                            DataStatItem(
+                                label = "Utilisés",
+                                value = "$used",
+                                valueColor = Color.Black
+                            )
+                            DataStatItem(
+                                label = "En attente",
+                                value = "0", // Placeholder
+                                valueColor = Color.Black
                             )
                         }
                     }
-                }
-
-                // 3. STATISTIQUES (GRILLE 2x2)
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    // Ligne Haut : Restant & Total
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceEvenly
-                    ) {
-                        DataStatItem(
-                            label = "Restants",
-                            value = "${selectedAllocation.remaining}",
-                            valueColor = Color.Black // Vert
-                        )
-                        DataStatItem(
-                            label = "Total",
-                            value = "${selectedAllocation.total}",
-                            valueColor = Color.Black
-                        )
-                    }
-
-                    Divider(color = Color.LightGray, thickness = 0.5.dp)
-
-                    val used = selectedAllocation.total - selectedAllocation.remaining
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceEvenly
-                    ) {
-                        DataStatItem(
-                            label = "Utilisés",
-                            value = "$used",
-                            valueColor = Color.Black
-                        )
-                        DataStatItem(
-                            label = "En attente",
-                            value = "0", // À connecter aux vraies données plus tard
-                            valueColor = Color.Black // Orange
-                        )
+                } else {
+                    // Loader si les données chargent
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(color = Color.White)
                     }
                 }
             }
         }
+
+        // MODIFICATION 2 : Connexion du Calendrier à la Navigation
+        // [Image of Calendar UI Component]
+
         CustomCalendar(
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
+            onRangeSelected = { startDate, endDate ->
+                // Conversion des dates (LocalDate -> Millisecondes)
+                val startMillis = startDate.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                val endMillis = endDate.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+
+                // Navigation vers le formulaire avec les deux dates
+                navController.navigate("time-off-req-form/$startMillis/$endMillis")
+            }
         )
 
         Spacer(modifier = Modifier.weight(1f))
@@ -169,7 +201,8 @@ fun HomeScreen(
         Button(
             onClick = {
                 val todayMillis = System.currentTimeMillis()
-                navController.navigate("time-off-req-form/${todayMillis}")
+                // MODIFICATION 3 : Envoi de 2 arguments (Start/End) même pour une demande simple
+                navController.navigate("time-off-req-form/${todayMillis}/${todayMillis}")
             },
             modifier = Modifier
                 .fillMaxWidth()
@@ -191,7 +224,6 @@ fun HomeScreen(
             Text("Assigner un congé", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
         }
 
-        // Navigation vers l’écran ApprovalScreen
         Button(
             onClick = { navController.navigate("approval") },
             modifier = Modifier
@@ -210,12 +242,11 @@ fun HomeScreen(
         )
 
         // LISTE DÉFILANTE
-        Column() {
+        Column {
             timeOffList.forEach { timeOff ->
                 TimeOffItem(timeOff)
             }
         }
-
     }
 }
 
@@ -235,7 +266,4 @@ fun DataStatItem(label: String, value: String, valueColor: Color) {
             color = Color.Gray
         )
     }
-}
-fun formatDate(date: Date): String {
-    return SimpleDateFormat("dd MMM", Locale.getDefault()).format(date)
 }
