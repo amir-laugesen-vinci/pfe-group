@@ -9,6 +9,8 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ProfileApiIntegrationTest {
+    val login = "c.relais@atl.be"
+    val password = "Mdp.123"
 
     @Test
     fun `test getCurrentUser and getEmployeeForCurrentUser with real Odoo`() = runBlocking {
@@ -16,9 +18,6 @@ class ProfileApiIntegrationTest {
         val odooClient = OdooXmlRpcClient()
         val authApiService = AuthApiService(odooClient)
         val profileApiService = ProfileApiService(odooClient)
-
-        val login = "c.relais@atl.be"
-        val password = "Mdp.123"
 
         // WHEN - authentification
         val session: AuthSessionDto? = authApiService.login(login, password)
@@ -51,6 +50,49 @@ class ProfileApiIntegrationTest {
                 userDto.employeeId,
                 employeeDto.id
             )
+        }
+    }
+    @Test
+    fun testGetAllEmployees() = runBlocking {
+        val client = OdooXmlRpcClient()
+
+        // 1) Authentification
+        val uid = client.authenticate(login, password)
+
+        println("Result uid = $uid")
+
+        if (uid == null || uid <= 0) {
+            println("❌ Auth KO (uid null ou <= 0) -> impossible de tester getAllEmployees")
+            return@runBlocking
+        }
+
+        println("✅ Auth OK, uid = $uid")
+
+        // 2) Service
+        val profileApiService = ProfileApiService(client)
+
+        // 3) Appel à getAllEmployees
+        val employees = profileApiService.getAllEmployees(
+            uid = uid,
+            password = password
+        )
+
+        println("Nombre d'employés récupérés = ${employees.size}")
+
+        // 4) Affichage des premiers employés pour vérification
+        employees.take(20).forEach { emp ->
+            println(
+                "Employee id=${emp.id}, name=${emp.name}, " +
+                        "email=${emp.workEmail}, workPhone=${emp.workPhone}, mobile=${emp.mobilePhone}, " +
+                        "manager=${emp.manager}, department=${emp.department}, userId=${emp.userId}," +
+                        " jobId=${emp.jobId}, jobTitle=${emp.jobTitle}, "
+            )
+        }
+
+        if (employees.isNotEmpty()) {
+            println("✅ Test OK, la liste des employés est bien récupérée")
+        } else {
+            println("⚠️ Aucun employé récupéré (à vérifier dans Odoo)")
         }
     }
 }

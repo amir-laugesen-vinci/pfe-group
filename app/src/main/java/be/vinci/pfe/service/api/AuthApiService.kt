@@ -7,11 +7,8 @@ class AuthApiService(
 ) {
 
     suspend fun login(login: String, password: String): AuthSessionDto? {
-        android.util.Log.d("AuthApiService", "login() called with login=$login")
 
         val uid = odooClient.authenticate(login, password)
-
-        android.util.Log.d("AuthApiService", "authenticate() returned uid=$uid")
 
         if (uid == null) {
             return null

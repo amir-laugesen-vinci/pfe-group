@@ -87,4 +87,29 @@ class OdooXmlRpcClient {
 
         result.map { it as Map<String, Any?> }
     }
+    suspend fun callMethod(
+        uid: Int,
+        password: String,
+        model: String,
+        method: String,
+        args: List<Any?> = emptyList(),
+        kwargs: Map<String, Any?> = emptyMap()
+    ): Any? = withContext(Dispatchers.IO) {
+        // même pattern que searchRead : client local configuré avec objectConfig
+        val client = XmlRpcClient().apply { setConfig(objectConfig) }
+
+        client.execute(
+            "execute_kw",
+            arrayOf(
+                OdooConfig.DB,
+                uid,
+                password,
+                model,
+                method,
+                args.toTypedArray(), // liste des args positionnels
+                kwargs               // args nommés (souvent vide)
+            )
+        )
+    }
+
 }

@@ -21,5 +21,7 @@ data class EmployeeDto(
     val manager : String?,       // hr.employee.parent_id.name
     val department : String?,    // hr.employee.department_id.name
     val imageBase64: String?,  // hr.employee.image_1920 (base64)
-    val userId: Int?           // hr.employee.user_id[0]
+    val userId: Int?,           // hr.employee.user_id[0]
+    val jobId: Int?,        // 🔹 id de hr.job (job_id[0])
+    val jobTitle: String?
 )

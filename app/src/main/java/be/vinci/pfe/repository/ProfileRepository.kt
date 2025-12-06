@@ -9,12 +9,25 @@ import be.vinci.pfe.model.mapper.toEntity
 import be.vinci.pfe.service.api.ProfileApiService
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import be.vinci.pfe.repository.AuthRepository
 
 class ProfileRepository(
     private val userDao: UserDao,
     private val employeeDao: EmployeeDao,
-    private val profileApiService: ProfileApiService
+    private val profileApiService: ProfileApiService,
+    private val authRepository: AuthRepository
 ) {
+    suspend fun getAllEmployees(): List<EmployeeDto> {
+        val session = authRepository.getCurrentSession()
+            ?: error("Utilisateur non connecté")
+        val password = authRepository.getStoredPassword()
+            ?: error("Mot de passe manquant")
+
+        return profileApiService.getAllEmployees(
+            uid = session.uid,
+            password = password
+        )
+    }
 
     /**
      * Sync user + employé depuis Odoo, stocke en local
@@ -35,7 +48,9 @@ class ProfileRepository(
             workPhone = "",
             manager = "",
             imageBase64 = "",
-            userId = 12
+            userId = 12,
+            jobId = 1,
+            jobTitle = "Software Engineer"
         )
             //profileApiService.getEmployeeForCurrentUser(uid, password)
 
@@ -55,6 +70,7 @@ class ProfileRepository(
     fun observeEmployeeById(id: Int): Flow<EmployeeDto?> {
         return employeeDao.observeById(id).map { it?.toDto() }
     }
+
 
     fun observeUserById(id: Int) = userDao.observeById(id).map { it?.toDto() }
 }

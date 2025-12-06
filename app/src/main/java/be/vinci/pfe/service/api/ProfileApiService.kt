@@ -3,6 +3,7 @@ package be.vinci.pfe.service.api
 import be.vinci.pfe.model.dto.EmployeeDto
 import be.vinci.pfe.model.dto.UserDto
 
+@Suppress("UNCHECKED_CAST")
 class ProfileApiService(
     private val odooClient: OdooXmlRpcClient
 ) {
@@ -57,8 +58,8 @@ class ProfileApiService(
                 "mobile_phone",
                 "image_1920",
                 "user_id",
-                "manager",
-                "department"
+                "parent_id",      // ✅ manager (m2o) = parent_id
+                "department_id"   // ✅ département (m2o)
             )
         )
 
@@ -74,8 +75,53 @@ class ProfileApiService(
             imageBase64 = raw.string("image_1920"),
             userId = raw.m2oId("user_id"),
             manager = raw.m2oName("parent_id"),
-            department = raw.m2oName("department_id")
+            department = raw.m2oName("department_id"),
+            jobId = raw.m2oId("job_id"),
+            jobTitle = raw.m2oName("job_id")
         )
+    }
+
+    /**
+     * Récupère tous les employés (hr.employee).
+     */
+    suspend fun getAllEmployees(
+        uid: Int,
+        password: String
+    ): List<EmployeeDto> {
+        val result = odooClient.searchRead(
+            uid = uid,
+            password = password,
+            model = "hr.employee",
+            domain = emptyList<Any>() as List<List<Any>>, // aucun filtre -> tous les employés
+            fields = listOf(
+                "id",
+                "name",
+                "work_email",
+                "work_phone",
+                "mobile_phone",
+                "image_1920",
+                "user_id",
+                "parent_id",      // manager
+                "department_id",   // département
+                "job_id"          // poste
+            )
+        )
+
+        return result.map { raw ->
+            EmployeeDto(
+                id = raw.int("id")!!,
+                name = raw.string("name") ?: "",
+                workEmail = raw.string("work_email"),
+                workPhone = raw.string("work_phone"),
+                mobilePhone = raw.string("mobile_phone"),
+                imageBase64 = raw.string("image_1920"),
+                userId = raw.m2oId("user_id"),
+                manager = raw.m2oName("parent_id"),
+                department = raw.m2oName("department_id"),
+                jobId = raw.m2oId("job_id"),
+                jobTitle = raw.m2oName("job_id")
+            )
+        }
     }
 
     /**
