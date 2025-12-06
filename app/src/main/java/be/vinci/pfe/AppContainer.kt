@@ -36,7 +36,7 @@ class AppContainer(context: Context) {
     private val secureStorageService = SecureStorageService(context)
 
     // Repositories
-    val authRepository = AuthRepository(authApiService, secureStorageService)
+    val authRepository = AuthRepository(authApiService, secureStorageService, profileApiService, db)
     val profileRepository = ProfileRepository(
         userDao = db.userDao(),
         employeeDao = db.employeeDao(),
@@ -49,7 +49,8 @@ class AppContainer(context: Context) {
     )
     val leaveTypeRepository = LeaveTypeRepository(
         leaveTypeApiService = leaveTypeApiService,
-        authRepository = authRepository
+        authRepository = authRepository,
+        leaveTypeDao = db.leaveTypeDao()
     )
     val leaveAllocationRepository = LeaveAllocationRepository(
         leaveAllocationApiService = leaveAllocationApiService,

@@ -1,6 +1,6 @@
 package be.vinci.pfe.model.mapper
 
-import be.vinci.pfe.db.EmployeeEntity
+import be.vinci.pfe.db.entity.EmployeeEntity
 import be.vinci.pfe.model.dto.EmployeeDto
 
 // DTO -> Entity

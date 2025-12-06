@@ -1,8 +1,7 @@
-package be.vinci.pfe.db
+package be.vinci.pfe.db.entity
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey
-import kotlinx.coroutines.Job
 
 /**
  * Représente un employé Odoo stocké en local.
