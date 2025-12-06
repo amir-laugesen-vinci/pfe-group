@@ -17,10 +17,14 @@ import be.vinci.pfe.ui.screens.LoginScreen
 import be.vinci.pfe.viewmodel.LoginViewModel
 import be.vinci.pfe.viewmodel.LoginViewModelFactory
 import be.vinci.pfe.viewmodel.TimeOffViewModel
+import be.vinci.pfe.viewmodel.TimeOffViewModelFactory
 
 @Composable
 fun MyNavGraph(navController: NavHostController, appContainer : AppContainer) {
-    val timeOffViewModel: TimeOffViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
+    val timeOffViewModel: TimeOffViewModel = viewModel(
+        factory = TimeOffViewModelFactory(appContainer.leaveRepository)
+    )
+
     NavHost(navController = navController, startDestination = "login") {
         composable("home") {
             print("Hello World")

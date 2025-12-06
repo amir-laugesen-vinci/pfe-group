@@ -19,7 +19,8 @@ fun ApprovalScreen(
     navController: NavController,
     vm: TimeOffViewModel
 ) {
-    val requests = vm.timeOffs
+    // 🔄 Observe StateFlow<List<LeaveDto>>
+    val requests by vm.timeOffs.collectAsState()
 
     Scaffold(
         topBar = {
@@ -43,8 +44,8 @@ fun ApprovalScreen(
                 items(requests) { req ->
                     TimeOffToApproveItem(
                         timeOff = req,
-                        onApprove = { vm.approveRequest(it) },
-                        onReject = { vm.rejectRequest(it) }
+                        onApprove = { vm.approve(it) },
+                        onReject = { vm.reject(it) }
                     )
                 }
             }

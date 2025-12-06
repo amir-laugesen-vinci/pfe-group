@@ -181,13 +181,13 @@ fun AssignTimeOffScreen(
                     val startDateDate = startDate.toDate()
                     val endDateDate = endDate.toDate()
                     // Appel du ViewModel
-                    timeOffViewModel.assignTimeOff(
+                    /*timeOffViewModel.assignTimeOff(
                         type = selectedType,
                         startDate = startDateDate,
                         endDate = endDateDate,
                         duration = duration,
                         employee = selectedEmployee
-                    )
+                    )*/
                     navController.popBackStack()
                 },
                 modifier = Modifier.fillMaxWidth().height(50.dp)

@@ -1,88 +1,72 @@
 package be.vinci.pfe.viewmodel
 
-import androidx.compose.runtime.*
 import androidx.lifecycle.ViewModel
-import be.vinci.pfe.model.dto.TimeOff
-import be.vinci.pfe.model.dto.TimeOffStatus
-import java.util.Calendar
-import java.util.Date
+import androidx.lifecycle.viewModelScope
+import be.vinci.pfe.model.dto.LeaveDto
+import be.vinci.pfe.repository.LeaveRepository
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 
-class TimeOffViewModel : ViewModel() {
+class TimeOffViewModel(
+    private val repository: LeaveRepository
+) : ViewModel() {
 
-    var timeOffs by mutableStateOf(listOf<TimeOff>())
-        private set
+    private val _timeOffs = MutableStateFlow<List<LeaveDto>>(emptyList())
+    val timeOffs: StateFlow<List<LeaveDto>> = _timeOffs
+
+    private val _loading = MutableStateFlow(false)
+    val loading: StateFlow<Boolean> = _loading
+
+    private val _error = MutableStateFlow<String?>(null)
+    val error: StateFlow<String?> = _error
 
     init {
-        loadSampleData()
+        loadAllTimeOffs()
     }
 
-    private fun dateOf(year: Int, month: Int, day: Int, hour: Int, minute: Int): Date {
-        val cal = Calendar.getInstance()
-        cal.set(year, month - 1, day, hour, minute, 0)
-        return cal.time
-    }
+    fun loadAllTimeOffs() {
+        viewModelScope.launch {
+            try {
+                _loading.value = true
 
-    fun loadSampleData() {
-        timeOffs = listOf(
-            TimeOff(
-                id = 1,
-                type = "Congés Payés",
-                startDate = dateOf(2025, 12, 8, 8, 0),
-                endDate = dateOf(2025, 12, 16, 17, 0),
-                status = TimeOffStatus.PENDING,
-                duration = "8 jours",
-                employee = "Nina Baudrier"
-            ),
-            TimeOff(
-                id = 2,
-                type = "Télétravail",
-                startDate = dateOf(2025, 11, 20, 9, 0),
-                endDate = dateOf(2025, 11, 20, 17, 0),
-                status = TimeOffStatus.APPROVED,
-                duration = "1 jour",
-                employee = "Marc Delvigne"
-            ),
-            TimeOff(
-                id = 3,
-                type = "Maladie",
-                startDate = dateOf(2025, 9, 12, 0, 0),
-                endDate = dateOf(2025, 9, 13, 0, 0),
-                status = TimeOffStatus.REFUSED,
-                duration = "1 jour",
-                employee = "Jane Morel"
-            )
-        )
-    }
+                val result: List<LeaveDto> = repository.getAllLeaves()
+                _timeOffs.value = result
 
-    fun approveRequest(id: Int) {
-        timeOffs = timeOffs.map {
-            if (it.id == id) it.copy(status = TimeOffStatus.APPROVED) else it
+            } catch (e: Exception) {
+                _error.value = e.message
+            } finally {
+                _loading.value = false
+            }
         }
     }
 
-    fun rejectRequest(id: Int) {
-        timeOffs = timeOffs.map {
-            if (it.id == id) it.copy(status = TimeOffStatus.REFUSED) else it
+    fun approve(timeOffId: Int) {
+        viewModelScope.launch {
+            try {
+                _loading.value = true
+                repository.approveLeave(timeOffId)
+                loadAllTimeOffs()
+            } catch (e: Exception) {
+                _error.value = e.message
+            } finally {
+                _loading.value = false
+            }
         }
     }
 
-    fun assignTimeOff(
-        type: String,
-        startDate: Date,
-        endDate: Date,
-        duration: String,
-        employee: String
-    ) {
-        val newId = (timeOffs.maxOfOrNull { it.id } ?: 0) + 1
-        val newTimeOff = TimeOff(
-            id = newId,
-            type = type,
-            startDate = startDate,
-            endDate = endDate,
-            status = TimeOffStatus.APPROVED,
-            duration = duration,
-            employee = employee
-        )
-        timeOffs = timeOffs + newTimeOff
+    fun reject(timeOffId: Int) {
+        viewModelScope.launch {
+            try {
+                _loading.value = true
+                repository.refuseLeave(timeOffId)
+                loadAllTimeOffs()
+            } catch (e: Exception) {
+                _error.value = e.message
+            } finally {
+                _loading.value = false
+            }
+        }
     }
+
 }

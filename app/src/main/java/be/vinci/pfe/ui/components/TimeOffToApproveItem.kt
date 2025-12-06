@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import be.vinci.pfe.model.dto.LeaveDto
 import be.vinci.pfe.model.dto.TimeOff
 import be.vinci.pfe.model.dto.TimeOffStatus
 import java.text.SimpleDateFormat
@@ -16,12 +17,12 @@ import java.util.*
 
 @Composable
 fun TimeOffToApproveItem(
-    timeOff: TimeOff,
+    timeOff: LeaveDto,
     onApprove: (Int) -> Unit,
     onReject: (Int) -> Unit
 ) {
 
-    val typeColor = when (timeOff.type) {
+    val typeColor = when (timeOff.typeName) {
         "Congés Payés" -> Color(0xFF2196F3)
         "Maladie" -> Color(0xFFFF9800)
         "Télétravail" -> Color(0xFF4CAF50)
@@ -29,10 +30,10 @@ fun TimeOffToApproveItem(
         else -> Color.Gray
     }
 
-    val statusColor = when (timeOff.status) {
-        TimeOffStatus.APPROVED -> Color(0xFF4CAF50)
-        TimeOffStatus.PENDING -> Color(0xFFFF9800)
-        TimeOffStatus.REFUSED -> Color(0xFFF44336)
+    val statusColor = when (timeOff.state) {
+        "confirm" -> Color(0xFF4CAF50)
+        "refuse" -> Color(0xFFF44336)
+        else -> Color(0xFFFF9800)
     }
 
     val formatter = SimpleDateFormat("dd MMM", Locale.getDefault())
@@ -58,30 +59,32 @@ fun TimeOffToApproveItem(
                 Spacer(modifier = Modifier.width(16.dp))
 
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = timeOff.type,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
+                    timeOff.typeName?.let {
+                        Text(
+                            text = it,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
 
                     Text(
-                        text = "${formatter.format(timeOff.startDate)} - ${formatter.format(timeOff.endDate)}",
+                        text = "${timeOff.dateFrom} - ${timeOff.dateTo}",
                         color = Color.Gray,
                         style = MaterialTheme.typography.bodySmall
                     )
 
                     Text(
-                        text = "Par ${timeOff.employee}",
+                        text = "Par ${timeOff.employeeName}",
                         color = Color.DarkGray,
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
 
                 Text(
-                    text = when (timeOff.status) {
-                        TimeOffStatus.APPROVED -> "Approuvé"
-                        TimeOffStatus.PENDING -> "En attente"
-                        TimeOffStatus.REFUSED -> "Refusé"
+                    text = when (timeOff.state) {
+                        "confirm" -> "Approuvé"
+                        "refuse" -> "Refusé"
+                        else -> "En attente"
                     },
                     color = statusColor,
                     fontWeight = FontWeight.Bold
