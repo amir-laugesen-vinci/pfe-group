@@ -18,6 +18,7 @@ import be.vinci.pfe.ui.screens.HistoryScreen
 import be.vinci.pfe.ui.screens.HomeScreen
 import be.vinci.pfe.ui.screens.LoginScreen
 import be.vinci.pfe.ui.screens.TimeOffModifyScreen
+import be.vinci.pfe.viewmodel.HistoryViewModelFactory
 import be.vinci.pfe.viewmodel.LoginViewModel
 import be.vinci.pfe.viewmodel.LoginViewModelFactory
 import be.vinci.pfe.viewmodel.TimeOffViewModel
@@ -63,7 +64,13 @@ fun MyNavGraph(navController: NavHostController, appContainer : AppContainer) {
             )
         }
         composable ("My-History") {
-            HistoryScreen(navController = navController, viewModel = viewModel())
+            HistoryScreen(navController = navController, viewModel = viewModel(
+                factory = HistoryViewModelFactory(
+                    appContainer.authRepository,
+                    appContainer.leaveRepository
+                )
+            )
+            )
         }
         composable ("time-off-modify/{timeOffId}", arguments = listOf(
             navArgument("timeOffId") { type = NavType.IntType }

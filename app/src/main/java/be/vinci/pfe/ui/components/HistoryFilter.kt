@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -34,6 +35,13 @@ import androidx.room.util.copy
 import be.vinci.pfe.model.dto.TimeOffHistory
 import be.vinci.pfe.model.dto.TimeOffHistoryStatus
 
+val FILTER_OPTIONS = listOf(
+    "confirmed",  // En attente
+    "validate1",  // Validation Niv 1
+    "validate",   // Approuvé
+    "refuse",     // Refusé
+    "cancel"      // Annulé
+)
 @Composable
 fun StatusFilterRow(
     selectedStatus: String?,
@@ -45,7 +53,9 @@ fun StatusFilterRow(
     Column(modifier = modifier) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 8.dp)
         ) {
             Text(
                 text = "Filtrer par statut",
@@ -60,40 +70,45 @@ fun StatusFilterRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
 
-            items(TimeOffHistoryStatus.entries.size) { index ->
-                val status = TimeOffHistoryStatus.entries[index]
-                val statusColor = getStatusColor(status.name)
+            items(FILTER_OPTIONS) { status ->
+                val isSelected = (selectedStatus == status)
+                val statusColor = getStatusColor(status)
 
                 FilterChip(
                     selected = isSelected,
                     onClick = {
                         // toggle : si status déjà sélectionné, on le désélectionne (null)
-                        if (selectedStatus == status) {
-                            onFilterSelected(null)
-                        } else {
-                            onFilterSelected(status)
-                        }
+                        if (isSelected) onClearFilter() else onFilterSelected(status)
+
                     },
-                    label = { Text(status.name) },
+                    label = { Text(getStatusLabel(status)) },
                     leadingIcon = if (selectedStatus == status) {
                         {
                             Icon(
                                 Icons.Filled.Check,
                                 contentDescription = null,
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(18.dp),
+                                tint = statusColor
                             )
                         }
                     } else null,
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = statusColor.copy(alpha = 0.2f),
-                        selectedLabelColor = statusColor
+                        selectedLabelColor = statusColor,
+                        disabledContainerColor = Color.Transparent
+                    ),
+                    border = FilterChipDefaults.filterChipBorder(
+                        enabled = true,
+                        selected = isSelected,
+                        borderColor = if (isSelected) statusColor.copy(alpha = 0.5f) else Color.LightGray,
+                        borderWidth = if (isSelected) 1.dp else 0.5.dp
                     )
                 )
             }
         }
     }
 }
-fun getStatusLabel(status: String): String {
+fun getStatusLabel(status: String?): String {
     return when (status) {
         "confirmed" -> "En attente"
         "validate1" -> "Validation Niv.1"
@@ -102,8 +117,8 @@ fun getStatusLabel(status: String): String {
         else -> "Annulé"
     }
 }
-fun getStatusColor(status: String): Color {
-    return when (status.lowercase()) {
+fun getStatusColor(status: String?): Color {
+    return when (status?.lowercase()) {
         "confirmed" -> Color(0xFF4CAF50)
         "validate1" -> Color(0xFFFF9800)
         "validate" -> Color(0xFF2196F3)

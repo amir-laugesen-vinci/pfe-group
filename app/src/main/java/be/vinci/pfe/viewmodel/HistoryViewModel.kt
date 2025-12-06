@@ -37,39 +37,39 @@ class HistoryViewModel(
 
     fun loadUserHistory(){
         viewModelScope.launch { _uiState.update { it.copy(isLoading = true, error = null) }
-        try {
-            val session = withContext(Dispatchers.IO) {
-                authRepository.getCurrentSession()
-            }
-            if (session != null) {
-                val historyList = withContext(Dispatchers.IO){
-                    leaveRepository.getLeavesByEmployee(session.uid)
+            try {
+                val session = withContext(Dispatchers.IO) {
+                    authRepository.getCurrentSession()
                 }
+                if (session != null) {
+                    val historyList = withContext(Dispatchers.IO){
+                        leaveRepository.getLeavesByEmployee(session.uid)
+                    }
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            timeOffs = historyList,
+                            filteredTimeOffs = historyList
+                        )
+                    }
+                }else{
+                    _uiState.update { it.copy(isLoading = false, error = "utilisateur non connecter") }
+                }
+            } catch (e: Exception){
                 _uiState.update {
-                    it.copy(
-                        isLoading = false,
-                        timeOffs = historyList,
-                        filteredTimeOffs = historyList
-                    )
+                    it.copy(isLoading = false, error = e.localizedMessage ?: "Erreur inconnu")
                 }
-            }else{
-                _uiState.update { it.copy(isLoading = false, error = "utilisateur non connecter") }
             }
-        } catch (e: Exception){
-            _uiState.update {
-                it.copy(isLoading = false, error = e.localizedMessage ?: "Erreur inconnu")
-            }
-        }
 
         }
     }
     fun filteredByStatus(status: String?) {
         _uiState.update {
-            i -> val filteredlist = if(status == null){
-                i.timeOffs
-            }else {
-                i.timeOffs.filter { it.state == status }
-            }
+                i -> val filteredlist = if(status == null){
+            i.timeOffs
+        }else {
+            i.timeOffs.filter { it.state == status }
+        }
             i.copy(
                 filteredTimeOffs = filteredlist,
                 selectedFilter = status

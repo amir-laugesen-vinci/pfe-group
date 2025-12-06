@@ -10,13 +10,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -36,6 +32,7 @@ import androidx.navigation.NavController
 import be.vinci.pfe.ui.components.StatusFilterRow
 import be.vinci.pfe.ui.components.TimeOffCard
 import be.vinci.pfe.viewmodel.HistoryViewModel
+import androidx.compose.foundation.lazy.items
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -115,12 +112,10 @@ fun HistoryScreen(
                     ) {
                         items(items = uiState.filteredTimeOffs) { timeOff ->
                             TimeOffCard(
-                                    timeOff = timeOff,
+                                    leave = timeOff,
                                     navController = navController
                                 )
                             }
-
-                        // Espace en bas pour ne pas que le dernier élément soit caché par le FAB
                             item {
                                 Spacer(modifier = Modifier.height(80.dp))
                             }
