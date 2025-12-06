@@ -1,5 +1,6 @@
 package be.vinci.pfe.ui.screens
 
+import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -14,37 +15,47 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import be.vinci.pfe.ui.components.CustomCalendar
 import be.vinci.pfe.ui.components.TimeOffItem
 import be.vinci.pfe.viewmodel.HomeViewModel
-import org.threeten.bp.ZoneId // Nécessaire pour convertir les dates du calendrier
+import org.threeten.bp.ZoneId
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     paddingValues: PaddingValues,
     navController: NavController,
-    viewModel: HomeViewModel = viewModel()
+    viewModel: HomeViewModel
 ) {
+    // 1. Récupération des états depuis le ViewModel
     val allocations by viewModel.allocations.collectAsState()
-    val timeOffList by viewModel.timeOffs.collectAsState()
+    val rawTimeOffs by viewModel.timeOffs.collectAsState()
 
+    // 2. Tri sécurisé directement dans la vue (si le ViewModel ne le fait pas déjà)
+    // "remember" permet de ne refaire le tri que si la liste change, pas à chaque recomposition.
+    val timeOffList = remember(rawTimeOffs) {
+        rawTimeOffs.sortedByDescending { it.dateFrom }
+    }
+    Log.d("mylog", "Liste des congés : ${rawTimeOffs}")
+    Log.d("mylog", "Liste des congés : ${allocations}")
+
+
+    // Dégradé pour la carte
     val cardGradient = Brush.verticalGradient(
         colors = listOf(
             Color(0xFFC9372E),
-            Color(0xFFFDFAF3) // Crème (Haut)
+            Color(0xFFFDFAF3)
         )
     )
 
+    // État local pour le Menu
     var expanded by remember { mutableStateOf(false) }
 
-    // MODIFICATION 1 : Sécurité anti-crash au démarrage
-    // On utilise firstOrNull pour ne pas planter si la liste est vide au chargement
+    // État local pour l'allocation sélectionnée
     var selectedAllocation by remember { mutableStateOf(allocations.firstOrNull()) }
 
-    // Dès que les allocations arrivent (réseau), on met à jour la sélection par défaut
+    // Mise à jour de l'allocation sélectionnée quand les données arrivent du réseau
     LaunchedEffect(allocations) {
         if (selectedAllocation == null && allocations.isNotEmpty()) {
             selectedAllocation = allocations.first()
@@ -55,7 +66,7 @@ fun HomeScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(Color(0xFFF5F5F5))
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(rememberScrollState()) // Rend l'écran défilant
             .padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(24.dp)
@@ -63,7 +74,7 @@ fun HomeScreen(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // --- LA CARTE PRINCIPALE (TABLEAU DE BORD) ---
+        // --- SECTION 1 : LA CARTE PRINCIPALE (SOLDE) ---
         Card(
             elevation = CardDefaults.cardElevation(4.dp),
             colors = CardDefaults.cardColors(containerColor = Color.Transparent),
@@ -80,7 +91,7 @@ fun HomeScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
-                // 1. TITRE
+                // Titre
                 Text(
                     text = "Mon solde de congés",
                     style = MaterialTheme.typography.titleLarge,
@@ -88,11 +99,10 @@ fun HomeScreen(
                     color = Color.DarkGray
                 )
 
-                // On n'affiche le contenu que si on a des données
                 if (selectedAllocation != null) {
                     val currentAlloc = selectedAllocation!!
 
-                    // 2. MENU DÉROULANT (SÉLECTEUR)
+                    // Dropdown Menu
                     ExposedDropdownMenuBox(
                         expanded = expanded,
                         onExpandedChange = { expanded = !expanded },
@@ -129,12 +139,11 @@ fun HomeScreen(
                         }
                     }
 
-                    // 3. STATISTIQUES (GRILLE 2x2)
+                    // Statistiques (Grille)
                     Column(
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        // Ligne Haut
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceEvenly
@@ -154,7 +163,6 @@ fun HomeScreen(
                         Divider(color = Color.LightGray, thickness = 0.5.dp)
 
                         val used = currentAlloc.total - currentAlloc.remaining
-
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceEvenly
@@ -166,13 +174,13 @@ fun HomeScreen(
                             )
                             DataStatItem(
                                 label = "En attente",
-                                value = "0", // Placeholder
+                                value = "0", // Placeholder ou à calculer
                                 valueColor = Color.Black
                             )
                         }
                     }
                 } else {
-                    // Loader si les données chargent
+                    // Loader
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         CircularProgressIndicator(color = Color.White)
                     }
@@ -180,28 +188,23 @@ fun HomeScreen(
             }
         }
 
-        // MODIFICATION 2 : Connexion du Calendrier à la Navigation
-        // [Image of Calendar UI Component]
-
+        // --- SECTION 2 : CALENDRIER ---
         CustomCalendar(
             modifier = Modifier.fillMaxWidth(),
             onRangeSelected = { startDate, endDate ->
-                // Conversion des dates (LocalDate -> Millisecondes)
                 val startMillis = startDate.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
                 val endMillis = endDate.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
-
-                // Navigation vers le formulaire avec les deux dates
                 navController.navigate("time-off-req-form/$startMillis/$endMillis")
             }
         )
 
-        Spacer(modifier = Modifier.weight(1f))
+        // Espace fixe au lieu de weight(1f) qui bug dans un ScrollView
+        Spacer(modifier = Modifier.height(24.dp))
 
-        // --- BOUTON D'ACTION ---
+        // --- SECTION 3 : BOUTONS D'ACTION ---
         Button(
             onClick = {
                 val todayMillis = System.currentTimeMillis()
-                // MODIFICATION 3 : Envoi de 2 arguments (Start/End) même pour une demande simple
                 navController.navigate("time-off-req-form/${todayMillis}/${todayMillis}")
             },
             modifier = Modifier
@@ -235,17 +238,27 @@ fun HomeScreen(
             Text("Voir les approbations", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
         }
 
+        // --- SECTION 4 : LISTE DES DEMANDES ---
         Text(
             text = "Mes demandes récentes",
             style = MaterialTheme.typography.titleLarge,
             modifier = Modifier.padding(vertical = 8.dp)
         )
 
-        // LISTE DÉFILANTE
-        Column {
-            timeOffList.forEach { timeOff ->
-                TimeOffItem(timeOff)
+        if (timeOffList.isEmpty()) {
+            Text(
+                text = "Aucune demande récente.",
+                color = Color.Gray,
+                modifier = Modifier.padding(bottom = 32.dp)
+            )
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                timeOffList.forEach { timeOff ->
+                    TimeOffItem(timeOff)
+                }
             }
+            // Marge de fin pour pouvoir scroller jusqu'au bout
+            Spacer(modifier = Modifier.height(80.dp))
         }
     }
 }

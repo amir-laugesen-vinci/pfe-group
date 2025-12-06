@@ -8,7 +8,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import be.vinci.pfe.viewmodel.TimeOffViewModel
 import org.threeten.bp.Instant
@@ -168,10 +167,11 @@ fun AssignTimeOffScreen(
 
             Button(
                 onClick = {
-                    // Calculer la durée en jours avec ThreeTenBP
-                    val duration = "${org.threeten.bp.temporal.ChronoUnit.DAYS.between(startDate, endDate) + 1} jour(s)"
+                    // 1. Calcul de la durée (inchangé)
+                    val daysDiff = org.threeten.bp.temporal.ChronoUnit.DAYS.between(startDate, endDate) + 1
+                    val durationString = "$daysDiff jour(s)"
 
-                    // Extension pour convertir un LocalDate ThreeTenBP en java.util.Date
+                    // 2. Fonction locale de conversion (inchangé)
                     fun org.threeten.bp.LocalDate.toDate(): Date {
                         val zonedDateTime = this.atStartOfDay(org.threeten.bp.ZoneId.systemDefault())
                         val millis = zonedDateTime.toInstant().toEpochMilli()
@@ -180,20 +180,22 @@ fun AssignTimeOffScreen(
 
                     val startDateDate = startDate.toDate()
                     val endDateDate = endDate.toDate()
-                    // Appel du ViewModel
+
+                    // 3. APPEL CORRIGÉ : On utilise les noms de paramètres exigés par l'erreur
                     timeOffViewModel.assignTimeOff(
-                        type = selectedType,
-                        startDate = startDateDate,
-                        endDate = endDateDate,
-                        duration = duration,
-                        employee = selectedEmployee
+                        typeName = selectedType,        // Au lieu de "type"
+                        dateFrom = startDateDate,       // Au lieu de "startDate"
+                        dateTo = endDateDate,           // Au lieu de "endDate"
+                        employeeName = selectedEmployee,// Au lieu de "employee"
+                        description = description,      // C'était manquant !
+                        numberOfDays = durationString   // Au lieu de "duration"
                     )
+
                     navController.popBackStack()
                 },
                 modifier = Modifier.fillMaxWidth().height(50.dp)
             ) {
                 Text("Assigner le congé")
-            }
         }
     }
 
@@ -239,4 +241,5 @@ fun AssignTimeOffScreen(
             DatePicker(state = endDatePickerState)
         }
     }
+}
 }

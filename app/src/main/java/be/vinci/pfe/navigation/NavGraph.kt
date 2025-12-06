@@ -2,6 +2,7 @@ package be.vinci.pfe.navigation
 
 import AppContainer
 import TimeOffRequestScreen
+import android.annotation.SuppressLint
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -16,10 +17,12 @@ import be.vinci.pfe.ui.screens.ApprovalScreen
 import be.vinci.pfe.ui.screens.AssignTimeOffScreen
 import be.vinci.pfe.ui.screens.HomeScreen
 import be.vinci.pfe.ui.screens.LoginScreen
+import be.vinci.pfe.viewmodel.HomeViewModel
 import be.vinci.pfe.viewmodel.LoginViewModel
 import be.vinci.pfe.viewmodel.LoginViewModelFactory
 import be.vinci.pfe.viewmodel.TimeOffViewModel
 
+@SuppressLint("ViewModelConstructorInComposable")
 @Composable
 fun MyNavGraph(navController: NavHostController, appContainer: AppContainer) {
     val timeOffViewModel: TimeOffViewModel = viewModel()
@@ -45,8 +48,24 @@ fun MyNavGraph(navController: NavHostController, appContainer: AppContainer) {
         }
 
         // HOME
+        // HOME
         composable("home") {
-            HomeScreen(paddingValues = PaddingValues(), navController = navController)
+            // 1. On instancie la Factory avec les dépendances nécessaires
+            val factory = be.vinci.pfe.viewmodel.HomeViewModelFactory(
+                leaveRepository = appContainer.leaveRepository,
+                authRepository = appContainer.authRepository
+            )
+
+            // 2. On utilise la fonction 'viewModel()' qui va utiliser la Factory
+            // pour créer (ou récupérer s'il existe déjà) le ViewModel.
+            val homeViewModel: be.vinci.pfe.viewmodel.HomeViewModel = viewModel(factory = factory)
+
+            // 3. On passe l'instance officielle du ViewModel à l'écran
+            HomeScreen(
+                paddingValues = PaddingValues(),
+                navController = navController,
+                viewModel = homeViewModel
+            )
         }
 
         // FORMULAIRE DEMANDE (Route avec arguments)

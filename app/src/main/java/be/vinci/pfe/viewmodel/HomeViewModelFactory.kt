@@ -2,17 +2,19 @@ package be.vinci.pfe.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
-import be.vinci.pfe.repository.ProfileRepository
+import be.vinci.pfe.repository.AuthRepository
+import be.vinci.pfe.repository.LeaveRepository
 
 class HomeViewModelFactory(
-    private val profileRepository: ProfileRepository,
-    private val employeeId: Int
+    private val leaveRepository: LeaveRepository,
+    private val authRepository: AuthRepository
 ) : ViewModelProvider.Factory {
+
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         if (modelClass.isAssignableFrom(HomeViewModel::class.java)) {
-//          return HomeViewModel(profileRepository, employeeId) as T
-            return HomeViewModel() as T
+            // On passe les repositories au constructeur du ViewModel
+            return HomeViewModel(leaveRepository, authRepository) as T
         }
         throw IllegalArgumentException("Unknown ViewModel class")
     }
