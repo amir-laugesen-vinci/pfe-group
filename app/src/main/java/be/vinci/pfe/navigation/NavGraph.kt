@@ -53,7 +53,8 @@ fun MyNavGraph(navController: NavHostController, appContainer: AppContainer) {
             // 1. On instancie la Factory avec les dépendances nécessaires
             val factory = be.vinci.pfe.viewmodel.HomeViewModelFactory(
                 leaveRepository = appContainer.leaveRepository,
-                authRepository = appContainer.authRepository
+                authRepository = appContainer.authRepository,
+                profileRepository = appContainer.profileRepository
             )
 
             // 2. On utilise la fonction 'viewModel()' qui va utiliser la Factory
@@ -72,8 +73,7 @@ fun MyNavGraph(navController: NavHostController, appContainer: AppContainer) {
         composable(
             route = "time-off-req-form/{startDate}/{endDate}",
             arguments = listOf(
-                navArgument("startDate") { type = NavType.LongType },
-                navArgument("endDate") { type = NavType.LongType }
+                navArgument("startDate") { type = NavType.LongType }
             )
         ) { backStackEntry ->
             val startDate = backStackEntry.arguments?.getLong("startDate")

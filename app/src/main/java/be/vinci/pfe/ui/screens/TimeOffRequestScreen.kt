@@ -15,7 +15,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import be.vinci.pfe.MainActivity
-import be.vinci.pfe.model.dto.LeaveAllocationDto
 import be.vinci.pfe.ui.components.CustomCalendar
 import be.vinci.pfe.ui.findActivity
 import be.vinci.pfe.viewmodel.TimeOffRequestViewModel
@@ -31,7 +30,6 @@ import java.util.Locale
 @Composable
 fun TimeOffRequestScreen(
     navController: NavController,
-    dateMillis: Long?,
     viewModel: TimeOffRequestViewModel = viewModel(
         factory = ViewModelFactory(
             (LocalContext.current.findActivity() as MainActivity).appContainer
@@ -43,10 +41,7 @@ fun TimeOffRequestScreen(
     // 1. Observation de l'état (Données réelles)
     val uiState by viewModel.uiState.collectAsState()
     val appBackgroundColor = Color(0xFFFDFAF3)
-    val dateFormatter = remember { DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.FRANCE) }
-    // 1. Conversion de la date reçue (ou Aujourd'hui par défaut)
     val initialDate = remember(startDate) {
-
         try {
             if (startDate != null && startDate > 0) {
                 Instant.ofEpochMilli(startDate).atZone(ZoneId.systemDefault()).toLocalDate()
@@ -62,7 +57,7 @@ fun TimeOffRequestScreen(
             if (endDate != null && endDate > 0) {
                 Instant.ofEpochMilli(endDate).atZone(ZoneId.systemDefault()).toLocalDate()
             } else {
-                LocalDate.now() // Si pas de date de fin reçue, on met aujourd'hui
+                initialDate // Si pas de date de fin reçue, on met aujourd'hui
             }
         } catch (e: Exception) {
             LocalDate.now()
@@ -70,17 +65,8 @@ fun TimeOffRequestScreen(
     }
 
     var startDate by remember { mutableStateOf(initialDate) }
-    var endDate by remember { mutableStateOf(initialDate) }
+    var endDate by remember { mutableStateOf(finalDate) }
     val dateFormatter = remember { DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.FRANCE) }
-
-    // 2. États du formulaire
-    // On initialise avec les valeurs reçues de la navigation
-    var currentStartDate by remember { mutableStateOf(initialDate) }
-    var currentEndDate by remember { mutableStateOf(finalDate) }
-
-    var expanded by remember { mutableStateOf(false) }
-    var selectedType by remember { mutableStateOf("Congés Payés") }
-    val leaveTypes = listOf("Congés Payés", "Maladie", "Télétravail", "Récupération")
 
     var description by remember { mutableStateOf("") }
     var showStartDatePicker by remember { mutableStateOf(false) }
@@ -259,9 +245,8 @@ fun TimeOffRequestScreen(
     }
 
     // --- POPUPS CALENDRIER ---
-    // (Le code des DatePicker reste identique à votre version précédente, il est juste masqué ici pour la clarté)
     if (showStartDatePicker) {
-        var tempSelectedDate by remember { mutableStateOf(currentStartDate) }
+        var tempDate by remember { mutableStateOf(startDate) }
 
         DatePickerDialog(
             onDismissRequest = { showStartDatePicker = false },
@@ -269,26 +254,34 @@ fun TimeOffRequestScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        if (!tempSelectedDate.isBefore(LocalDate.now())) {
-                            currentStartDate = tempSelectedDate
-                            if (currentEndDate.isBefore(tempSelectedDate)) {
-                                currentEndDate = tempSelectedDate
+                        val selectedDate = tempDate
+                        // Validation
+                        if (!selectedDate.isBefore(LocalDate.now())) {
+                            startDate = selectedDate // MISE À JOUR DE LA VRAIE VARIABLE
+
+                            // Ajustement automatique de la date de fin si incohérente
+                            if (endDate.isBefore(selectedDate)) {
+                                endDate = selectedDate
                             }
                             showStartDatePicker = false
                         }
                     }
-                ) {
-                    Text("OK")
-                }
+                ) { Text("OK") }
             },
             dismissButton = { TextButton(onClick = { showStartDatePicker = false }) { Text("Annuler") } }
         ) {
-            CustomCalendar(selectedDate = tempSelectedDate, onDateClick = { tempSelectedDate = it })
+            CustomCalendar(
+                selectedDate = tempDate,
+                onRangeSelected = { newDate, _ ->
+                    tempDate = newDate // On met à jour la variable temporaire
+                }
+            )
         }
     }
 
+    // --- POPUP FIN ---
     if (showEndDatePicker) {
-        var tempSelectedDate by remember { mutableStateOf(currentEndDate) }
+        var tempDate by remember { mutableStateOf(endDate) }
 
         DatePickerDialog(
             onDismissRequest = { showEndDatePicker = false },
@@ -296,20 +289,20 @@ fun TimeOffRequestScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        if (!tempSelectedDate.isBefore(currentStartDate)) {
-                            currentEndDate = tempSelectedDate
+                        if (!tempDate.isBefore(startDate)) {
+                            endDate = tempDate // MISE À JOUR DE LA VRAIE VARIABLE
                             showEndDatePicker = false
                         }
                     }
                 ) { Text("OK") }
             },
-            dismissButton = {
-                TextButton(onClick = { showEndDatePicker = false }) { Text("Annuler") }
-            }
+            dismissButton = { TextButton(onClick = { showEndDatePicker = false }) { Text("Annuler") } }
         ) {
             CustomCalendar(
-                selectedDate = tempSelectedDate,
-                onDateClick = { newDate -> tempSelectedDate = newDate }
+                selectedDate = tempDate,
+                onRangeSelected = { newDate, _ ->
+                    tempDate = newDate // On met à jour la variable temporaire
+                }
             )
         }
     }
