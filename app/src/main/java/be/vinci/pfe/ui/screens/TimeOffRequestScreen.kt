@@ -1,3 +1,5 @@
+package be.vinci.pfe.ui.screens
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -24,7 +26,7 @@ fun TimeOffRequestScreen(
 ) {
     val appBackgroundColor = Color(0xFFFDFAF3)
 
-    // 1. Conversion de la date reçue (ou Aujourd'hui par défaut)
+    // 1. Conversion de la date reçue
     val initialDate = remember(startDate) {
         try {
             if (startDate != null && startDate > 0) {
@@ -41,7 +43,7 @@ fun TimeOffRequestScreen(
             if (endDate != null && endDate > 0) {
                 Instant.ofEpochMilli(endDate).atZone(ZoneId.systemDefault()).toLocalDate()
             } else {
-                LocalDate.now() // Si pas de date de fin reçue, on met aujourd'hui
+                LocalDate.now()
             }
         } catch (e: Exception) {
             LocalDate.now()
@@ -50,8 +52,6 @@ fun TimeOffRequestScreen(
 
     val dateFormatter = remember { DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.FRANCE) }
 
-    // 2. États du formulaire
-    // On initialise avec les valeurs reçues de la navigation
     var currentStartDate by remember { mutableStateOf(initialDate) }
     var currentEndDate by remember { mutableStateOf(finalDate) }
 
@@ -61,11 +61,9 @@ fun TimeOffRequestScreen(
 
     var description by remember { mutableStateOf("") }
 
-    // États pour les DatePickers
     var showStartDatePicker by remember { mutableStateOf(false) }
     var showEndDatePicker by remember { mutableStateOf(false) }
 
-    // 3. Structure de Page
     Scaffold(
         topBar = {
             TopAppBar(
@@ -123,9 +121,8 @@ fun TimeOffRequestScreen(
                 }
             }
 
-            // Dates avec icônes calendrier
+            // Dates
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                // Date de début
                 OutlinedTextField(
                     value = currentStartDate.format(dateFormatter),
                     onValueChange = {},
@@ -133,16 +130,12 @@ fun TimeOffRequestScreen(
                     readOnly = true,
                     trailingIcon = {
                         IconButton(onClick = { showStartDatePicker = true }) {
-                            Icon(
-                                imageVector = Icons.Default.DateRange,
-                                contentDescription = "Sélectionner date de début"
-                            )
+                            Icon(Icons.Default.DateRange, contentDescription = "Sélectionner date de début")
                         }
                     },
                     modifier = Modifier.weight(1f)
                 )
 
-                // Date de fin
                 OutlinedTextField(
                     value = currentEndDate.format(dateFormatter),
                     onValueChange = {},
@@ -150,10 +143,7 @@ fun TimeOffRequestScreen(
                     readOnly = true,
                     trailingIcon = {
                         IconButton(onClick = { showEndDatePicker = true }) {
-                            Icon(
-                                imageVector = Icons.Default.DateRange,
-                                contentDescription = "Sélectionner date de fin"
-                            )
+                            Icon(Icons.Default.DateRange, contentDescription = "Sélectionner date de fin")
                         }
                     },
                     modifier = Modifier.weight(1f)
@@ -171,11 +161,9 @@ fun TimeOffRequestScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Bouton d'action
             Button(
                 onClick = {
-                    // Logique d'envoi ici
-                    println("Envoi : $selectedType du $currentStartDate au $currentEndDate")
+                    // TODO: Connecter au ViewModel pour créer la demande
                     navController.popBackStack()
                 },
                 modifier = Modifier.fillMaxWidth().height(50.dp),
@@ -186,7 +174,9 @@ fun TimeOffRequestScreen(
         }
     }
 
-    // DatePicker pour la date de début
+    // --- CORRECTION ICI : Utilisation de onRangeSelected ---
+
+    // DatePicker Début
     if (showStartDatePicker) {
         var tempSelectedDate by remember { mutableStateOf(currentStartDate) }
 
@@ -198,6 +188,7 @@ fun TimeOffRequestScreen(
                     onClick = {
                         if (!tempSelectedDate.isBefore(LocalDate.now())) {
                             currentStartDate = tempSelectedDate
+                            // Si la fin est avant le nouveau début, on pousse la fin
                             if (currentEndDate.isBefore(tempSelectedDate)) {
                                 currentEndDate = tempSelectedDate
                             }
@@ -212,12 +203,16 @@ fun TimeOffRequestScreen(
         ) {
             CustomCalendar(
                 selectedDate = tempSelectedDate,
-                onDateClick = { newDate -> tempSelectedDate = newDate }
+                // CORRECTION : onRangeSelected remplace onDateClick
+                onRangeSelected = { start, _ ->
+                    // Sur un clic simple, start == end, on prend juste start
+                    tempSelectedDate = start
+                }
             )
         }
     }
 
-    // DatePicker pour la date de fin
+    // DatePicker Fin
     if (showEndDatePicker) {
         var tempSelectedDate by remember { mutableStateOf(currentEndDate) }
 
@@ -240,7 +235,10 @@ fun TimeOffRequestScreen(
         ) {
             CustomCalendar(
                 selectedDate = tempSelectedDate,
-                onDateClick = { newDate -> tempSelectedDate = newDate }
+                // CORRECTION : onRangeSelected remplace onDateClick
+                onRangeSelected = { start, _ ->
+                    tempSelectedDate = start
+                }
             )
         }
     }
