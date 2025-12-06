@@ -1,7 +1,7 @@
 package be.vinci.pfe.navigation
 
-import AppContainer
-import TimeOffRequestScreen
+import be.vinci.pfe.AppContainer
+import be.vinci.pfe.ui.screens.TimeOffRequestScreen
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue

@@ -1,6 +1,6 @@
 package be.vinci.pfe
 
-import AppContainer
+import be.vinci.pfe.AppContainer
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -30,7 +30,6 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@PreviewScreenSizes
 @Composable
 fun Pfegroup2App(appContainer: AppContainer) {
     var navController = rememberNavController()
