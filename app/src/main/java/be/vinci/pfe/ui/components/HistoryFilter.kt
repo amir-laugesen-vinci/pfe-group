@@ -36,29 +36,17 @@ import be.vinci.pfe.model.dto.TimeOffHistoryStatus
 
 @Composable
 fun StatusFilterRow(
-    selectedStatus: TimeOffHistoryStatus?,
-    onFilterSelected: (TimeOffHistoryStatus?) -> Unit,
+    selectedStatus: String?,
+    onFilterSelected: (String?) -> Unit,
+    onClearFilter: () -> Unit,
     navController: NavController,
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
         ) {
-            // Bouton pour revenir à l'écran précédent
-            Button(
-                onClick = { navController.popBackStack() },
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                ),
-                shape = RoundedCornerShape(8.dp)
-            ) {
-                Text("Retour")
-            }
-
             Text(
                 text = "Filtrer par statut",
                 style = MaterialTheme.typography.titleMedium,
@@ -72,13 +60,12 @@ fun StatusFilterRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
 
-            // Tous les statuts
             items(TimeOffHistoryStatus.entries.size) { index ->
                 val status = TimeOffHistoryStatus.entries[index]
                 val statusColor = getStatusColor(status.name)
 
                 FilterChip(
-                    selected = selectedStatus == status,
+                    selected = isSelected,
                     onClick = {
                         // toggle : si status déjà sélectionné, on le désélectionne (null)
                         if (selectedStatus == status) {
@@ -106,10 +93,21 @@ fun StatusFilterRow(
         }
     }
 }
+fun getStatusLabel(status: String): String {
+    return when (status) {
+        "confirmed" -> "En attente"
+        "validate1" -> "Validation Niv.1"
+        "validate" -> "Approuvé"
+        "refuse" -> "Refusé"
+        else -> "Annulé"
+    }
+}
 fun getStatusColor(status: String): Color {
     return when (status.lowercase()) {
-        "approved" -> Color(0xFF4CAF50)
-        "refused" -> Color(0x00FF0000)
-        else        -> Color.Gray          // par défaut
+        "confirmed" -> Color(0xFF4CAF50)
+        "validate1" -> Color(0xFFFF9800)
+        "validate" -> Color(0xFF2196F3)
+        "refuse" -> Color(0xFFE53935)
+        else -> Color.Gray
     }
 }
