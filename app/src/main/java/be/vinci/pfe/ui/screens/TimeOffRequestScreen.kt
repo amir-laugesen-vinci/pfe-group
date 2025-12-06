@@ -36,20 +36,33 @@ fun TimeOffRequestScreen(
         factory = ViewModelFactory(
             (LocalContext.current.findActivity() as MainActivity).appContainer
         )
-    )
+    ),
+    startDate: Long?,
+    endDate: Long?
 ) {
     // 1. Observation de l'état (Données réelles)
     val uiState by viewModel.uiState.collectAsState()
     val appBackgroundColor = Color(0xFFFDFAF3)
     val dateFormatter = remember { DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.FRANCE) }
+    // 1. Conversion de la date reçue (ou Aujourd'hui par défaut)
+    val initialDate = remember(startDate) {
 
-    // 2. Gestion des Dates
-    val initialDate = remember(dateMillis) {
         try {
-            if (dateMillis != null && dateMillis > 0) {
-                Instant.ofEpochMilli(dateMillis).atZone(ZoneId.systemDefault()).toLocalDate()
+            if (startDate != null && startDate > 0) {
+                Instant.ofEpochMilli(startDate).atZone(ZoneId.systemDefault()).toLocalDate()
             } else {
                 LocalDate.now()
+            }
+        } catch (e: Exception) {
+            LocalDate.now()
+        }
+    }
+    val finalDate = remember(endDate) {
+        try {
+            if (endDate != null && endDate > 0) {
+                Instant.ofEpochMilli(endDate).atZone(ZoneId.systemDefault()).toLocalDate()
+            } else {
+                LocalDate.now() // Si pas de date de fin reçue, on met aujourd'hui
             }
         } catch (e: Exception) {
             LocalDate.now()
@@ -58,6 +71,17 @@ fun TimeOffRequestScreen(
 
     var startDate by remember { mutableStateOf(initialDate) }
     var endDate by remember { mutableStateOf(initialDate) }
+    val dateFormatter = remember { DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.FRANCE) }
+
+    // 2. États du formulaire
+    // On initialise avec les valeurs reçues de la navigation
+    var currentStartDate by remember { mutableStateOf(initialDate) }
+    var currentEndDate by remember { mutableStateOf(finalDate) }
+
+    var expanded by remember { mutableStateOf(false) }
+    var selectedType by remember { mutableStateOf("Congés Payés") }
+    val leaveTypes = listOf("Congés Payés", "Maladie", "Télétravail", "Récupération")
+
     var description by remember { mutableStateOf("") }
     var showStartDatePicker by remember { mutableStateOf(false) }
     var showEndDatePicker by remember { mutableStateOf(false) }
@@ -237,18 +261,25 @@ fun TimeOffRequestScreen(
     // --- POPUPS CALENDRIER ---
     // (Le code des DatePicker reste identique à votre version précédente, il est juste masqué ici pour la clarté)
     if (showStartDatePicker) {
-        var tempSelectedDate by remember { mutableStateOf(startDate) }
+        var tempSelectedDate by remember { mutableStateOf(currentStartDate) }
+
         DatePickerDialog(
             onDismissRequest = { showStartDatePicker = false },
             colors = DatePickerDefaults.colors(containerColor = appBackgroundColor),
             confirmButton = {
-                TextButton(onClick = {
-                    if (!tempSelectedDate.isBefore(LocalDate.now())) {
-                        startDate = tempSelectedDate
-                        if (endDate.isBefore(startDate)) endDate = startDate
-                        showStartDatePicker = false
+                TextButton(
+                    onClick = {
+                        if (!tempSelectedDate.isBefore(LocalDate.now())) {
+                            currentStartDate = tempSelectedDate
+                            if (currentEndDate.isBefore(tempSelectedDate)) {
+                                currentEndDate = tempSelectedDate
+                            }
+                            showStartDatePicker = false
+                        }
                     }
-                }) { Text("OK") }
+                ) {
+                    Text("OK")
+                }
             },
             dismissButton = { TextButton(onClick = { showStartDatePicker = false }) { Text("Annuler") } }
         ) {
@@ -257,21 +288,29 @@ fun TimeOffRequestScreen(
     }
 
     if (showEndDatePicker) {
-        var tempSelectedDate by remember { mutableStateOf(endDate) }
+        var tempSelectedDate by remember { mutableStateOf(currentEndDate) }
+
         DatePickerDialog(
             onDismissRequest = { showEndDatePicker = false },
             colors = DatePickerDefaults.colors(containerColor = appBackgroundColor),
             confirmButton = {
-                TextButton(onClick = {
-                    if (!tempSelectedDate.isBefore(startDate)) {
-                        endDate = tempSelectedDate
-                        showEndDatePicker = false
+                TextButton(
+                    onClick = {
+                        if (!tempSelectedDate.isBefore(currentStartDate)) {
+                            currentEndDate = tempSelectedDate
+                            showEndDatePicker = false
+                        }
                     }
-                }) { Text("OK") }
+                ) { Text("OK") }
             },
-            dismissButton = { TextButton(onClick = { showEndDatePicker = false }) { Text("Annuler") } }
+            dismissButton = {
+                TextButton(onClick = { showEndDatePicker = false }) { Text("Annuler") }
+            }
         ) {
-            CustomCalendar(selectedDate = tempSelectedDate, onDateClick = { tempSelectedDate = it })
+            CustomCalendar(
+                selectedDate = tempSelectedDate,
+                onDateClick = { newDate -> tempSelectedDate = newDate }
+            )
         }
     }
 }
