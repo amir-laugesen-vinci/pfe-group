@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -47,7 +48,7 @@ fun HistoryScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Mes demandes de congés", fontWeight = FontWeight.Bold, fontSize = 22.sp) },
+                title = { Text("Mes congés", fontWeight = FontWeight.Bold, fontSize = 22.sp) },
                 colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
                     containerColor = MaterialTheme.colorScheme.primaryContainer,
                     titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer
@@ -60,38 +61,71 @@ fun HistoryScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .background(MaterialTheme.colorScheme.background)
+                .background(Color(0xFFF5F5F5))
         ) {
             // --- Row des filtres ---
             StatusFilterRow(
                 selectedStatus = uiState.selectedFilter,
                 onFilterSelected = { status -> viewModel.filteredByStatus(status) },
+                onClearFilter = { viewModel.clearFilter()},
                 navController = navController,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
             )
-
-            if (uiState.filteredTimeOffs.isNotEmpty()) {
+            if (!uiState.isLoading && uiState.error == null) {
                 Text(
                     text = "${uiState.filteredTimeOffs.size} demande(s)",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier
-                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
                 )
             }
-
             Spacer(modifier = Modifier.height(8.dp))
-
-            LazyColumn(
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
             ) {
-                items(uiState.filteredTimeOffs.size) { index ->
-                    TimeOffCard(timeOff = uiState.filteredTimeOffs[index], navController = navController)
-                }
-                // Espace pour le FAB
-                item {
-                    Spacer(modifier = Modifier.height(80.dp))
+                when {
+                    uiState.isLoading -> {
+                        CircularProgressIndicator()
+                    }
+                    uiState.error != null -> {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                text = "Oups !",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                            Text(text = uiState.error ?: "Erreur inconnue")
+                            Button(onClick = { viewModel.loadUserHistory() }) {
+                                Text("Réessayer")
+                            }
+                        }
+                    }
+                    uiState.filteredTimeOffs.isEmpty() -> {
+                        Text(
+                            text = "Aucune demande trouvée.",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = Color.Gray
+                        )
+                    } else -> {
+                    LazyColumn(
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.fillMaxSize().align(Alignment.TopStart) // Important pour que la liste commence en haut
+                    ) {
+                        items(items = uiState.filteredTimeOffs) { timeOff ->
+                            TimeOffCard(
+                                    timeOff = timeOff,
+                                    navController = navController
+                                )
+                            }
+
+                        // Espace en bas pour ne pas que le dernier élément soit caché par le FAB
+                            item {
+                                Spacer(modifier = Modifier.height(80.dp))
+                            }
+                        }
+                    }
                 }
             }
         }
