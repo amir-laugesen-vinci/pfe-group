@@ -12,14 +12,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
+import be.vinci.pfe.ui.components.BlockedPeriod
 import be.vinci.pfe.ui.components.CustomCalendar
 import be.vinci.pfe.ui.components.TimeOffItem
 import be.vinci.pfe.viewmodel.HomeViewModel
+import org.threeten.bp.LocalDate
+import org.threeten.bp.LocalDateTime
 import org.threeten.bp.ZoneId
+import org.threeten.bp.format.DateTimeFormatter
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -31,18 +36,65 @@ fun HomeScreen(
     val allocations by viewModel.allocations.collectAsState()
     val rawTimeOffs by viewModel.timeOffs.collectAsState()
 
+    // LOG DE DEBUG : Vérifie si les données arrivent
+    LaunchedEffect(rawTimeOffs) {
+        Log.d("mylog", "HomeScreen: Liste reçue du ViewModel: ${rawTimeOffs.size} éléments")
+        rawTimeOffs.forEach { Log.d("mylog", " - Congé: ${it.typeName} ${it.dateFrom}") }
+    }
+
+    // 2. Tri pour la LISTE (en bas)
     val timeOffList = remember(rawTimeOffs) {
         rawTimeOffs.sortedByDescending { it.dateFrom }
     }
-    Log.d("mylog", "Liste des congés : ${rawTimeOffs}")
-    Log.d("mylog", "Liste des congés : ${allocations}")
+
+    // --- BLOC CRITIQUE CORRIGÉ : Utilisation de fonctions qui retournent directement la valeur (val) ---
+    val calendarPeriods = remember(rawTimeOffs) {
+        val formatterWithTime = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
+        val apiFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
+
+        fun parseDate(dateString: String?): LocalDate? {
+            if (dateString.isNullOrEmpty()) return null
+            return try {
+                // Tente le format standard yyyy-MM-dd
+                LocalDate.parse(dateString, apiFormatter)
+            } catch (e: Exception) {
+                // Si échec, tente le format yyyy-MM-dd HH:mm:ss
+                try {
+                    LocalDateTime.parse(dateString, formatterWithTime).toLocalDate()
+                } catch (e2: Exception) {
+                    null
+                }
+            }
+        }
+
+        rawTimeOffs.mapNotNull { leave ->
+            val start = parseDate(leave.dateFrom)
+            val end = parseDate(leave.dateTo)
+
+            if (start == null || end == null) {
+                // Si le parsing échoue pour une raison quelconque, on ignore ce congé
+                Log.e("HomeScreen", "Échec du parsing de date pour : ${leave.dateFrom}")
+                return@mapNotNull null
+            }
+
+            // Récupération et conversion de la couleur
+            val colorInt = when (leave.state) {
+                "APPROVED" -> Color(0xFF4CAF50).toArgb()
+                "PENDING" -> Color(0xFFFF9800).toArgb()
+                "REFUSED" -> Color(0xFFF44336).toArgb()
+                else -> Color.Gray.toArgb()
+            }
+
+            // Création du BlockedPeriod avec la couleur
+            BlockedPeriod(start, end, colorInt)
+        }
+    }
+    // --- FIN DU BLOC CRITIQUE CORRIGÉ ---
 
 
+    // Dégradé pour la carte
     val cardGradient = Brush.verticalGradient(
-        colors = listOf(
-            Color(0xFFC9372E),
-            Color(0xFFFDFAF3)
-        )
+        colors = listOf(Color(0xFFC9372E), Color(0xFFFDFAF3))
     )
 
     var expanded by remember { mutableStateOf(false) }
@@ -59,120 +111,55 @@ fun HomeScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(Color(0xFFF5F5F5))
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(rememberScrollState()) // Rend l'écran défilant
             .padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(24.dp)
     ) {
-
         Spacer(modifier = Modifier.height(16.dp))
 
+        // --- SECTION 1 : CARTE SOLDE ---
         Card(
             elevation = CardDefaults.cardElevation(4.dp),
             colors = CardDefaults.cardColors(containerColor = Color.Transparent),
             shape = RoundedCornerShape(24.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(1f)
+            modifier = Modifier.fillMaxWidth().aspectRatio(1f)
         ) {
             Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(cardGradient)
-                    .padding(24.dp),
+                modifier = Modifier.fillMaxSize().background(cardGradient).padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
-                // Titre
-                Text(
-                    text = "Mon solde de congés",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.DarkGray
-                )
+                Text("Mon solde de congés", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color.DarkGray)
 
                 if (selectedAllocation != null) {
                     val currentAlloc = selectedAllocation!!
-
-                    // Dropdown Menu
-                    ExposedDropdownMenuBox(
-                        expanded = expanded,
-                        onExpandedChange = { expanded = !expanded },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
+                    ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = !expanded }, modifier = Modifier.fillMaxWidth()) {
                         OutlinedTextField(
-                            value = currentAlloc.type,
-                            onValueChange = {},
-                            readOnly = true,
+                            value = currentAlloc.type, onValueChange = {}, readOnly = true,
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-                            colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(
-                                unfocusedBorderColor = MaterialTheme.colorScheme.primary,
-                                focusedBorderColor = MaterialTheme.colorScheme.primary
-                            ),
-                            modifier = Modifier
-                                .menuAnchor()
-                                .fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp)
+                            modifier = Modifier.menuAnchor().fillMaxWidth(), shape = RoundedCornerShape(12.dp),
+                            colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(unfocusedBorderColor = MaterialTheme.colorScheme.primary, focusedBorderColor = MaterialTheme.colorScheme.primary)
                         )
-
-                        ExposedDropdownMenu(
-                            expanded = expanded,
-                            onDismissRequest = { expanded = false }
-                        ) {
+                        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                             allocations.forEach { allocation ->
-                                DropdownMenuItem(
-                                    text = { Text(allocation.type) },
-                                    onClick = {
-                                        selectedAllocation = allocation
-                                        expanded = false
-                                    }
-                                )
+                                DropdownMenuItem(text = { Text(allocation.type) }, onClick = { selectedAllocation = allocation; expanded = false })
                             }
                         }
                     }
 
-                    // Statistiques (Grille)
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceEvenly
-                        ) {
-                            DataStatItem(
-                                label = "Restants",
-                                value = "${currentAlloc.remaining}",
-                                valueColor = Color.Black
-                            )
-                            DataStatItem(
-                                label = "Total",
-                                value = "${currentAlloc.total}",
-                                valueColor = Color.Black
-                            )
+                    Column(verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.fillMaxWidth()) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                            DataStatItem("Restants", "${currentAlloc.remaining}", Color.Black)
+                            DataStatItem("Total", "${currentAlloc.total}", Color.Black)
                         }
-
                         Divider(color = Color.LightGray, thickness = 0.5.dp)
-
-                        val used = currentAlloc.total - currentAlloc.remaining
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceEvenly
-                        ) {
-                            DataStatItem(
-                                label = "Utilisés",
-                                value = "$used",
-                                valueColor = Color.Black
-                            )
-                            DataStatItem(
-                                label = "En attente",
-                                value = "0", // Placeholder ou à calculer
-                                valueColor = Color.Black
-                            )
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                            DataStatItem("Utilisés", "${currentAlloc.total - currentAlloc.remaining}", Color.Black)
+                            DataStatItem("En attente", "0", Color.Black)
                         }
                     }
                 } else {
-                    // Loader
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         CircularProgressIndicator(color = Color.White)
                     }
@@ -183,6 +170,7 @@ fun HomeScreen(
         // --- SECTION 2 : CALENDRIER ---
         CustomCalendar(
             modifier = Modifier.fillMaxWidth(),
+            blockedPeriods = calendarPeriods, // Les congés colorés sur le calendrier
             onRangeSelected = { startDate, endDate ->
                 val startMillis = startDate.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
                 val endMillis = endDate.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
@@ -190,47 +178,24 @@ fun HomeScreen(
             }
         )
 
-        // Espace fixe au lieu de weight(1f) qui bug dans un ScrollView
-        Spacer(modifier = Modifier.height(24.dp))
-
-        // --- SECTION 3 : BOUTONS D'ACTION ---
-        Button(
-            onClick = {
-                val todayMillis = System.currentTimeMillis()
-                navController.navigate("time-off-req-form/${todayMillis}/${todayMillis}")
-            },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(56.dp),
-            shape = RoundedCornerShape(16.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFC9372E))
-        ) {
+        // --- SECTION 3 : BOUTONS ---
+        Button(onClick = {
+            val todayMillis = System.currentTimeMillis()
+            navController.navigate("time-off-req-form/${todayMillis}/${todayMillis}")
+        }, modifier = Modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFC9372E))) {
             Text("Faire une demande", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
         }
 
-        Button(
-            onClick = { navController.navigate("assign-time-off") },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(48.dp),
-            shape = RoundedCornerShape(12.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFC9372E))
-        ) {
-            Text("Assigner un congé", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+        // Boutons supplémentaires (Assigner / Approbation)
+        Button(onClick = { navController.navigate("assign-time-off") }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFC9372E))) {
+            Text("Assigner un congé")
+        }
+        Button(onClick = { navController.navigate("approval") }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFC9372E))) {
+            Text("Voir les approbations")
         }
 
-        Button(
-            onClick = { navController.navigate("approval") },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(48.dp),
-            shape = RoundedCornerShape(12.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFC9372E))
-        ) {
-            Text("Voir les approbations", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-        }
 
-        // --- SECTION 4 : LISTE DES DEMANDES ---
+        // --- SECTION 4 : LA LISTE DES DEMANDES (C'est ici que ça manquait peut-être) ---
         Text(
             text = "Mes demandes récentes",
             style = MaterialTheme.typography.titleLarge,
@@ -249,7 +214,7 @@ fun HomeScreen(
                     TimeOffItem(timeOff)
                 }
             }
-            // Marge de fin pour pouvoir scroller jusqu'au bout
+            // Marge pour scroller
             Spacer(modifier = Modifier.height(80.dp))
         }
     }
@@ -258,17 +223,7 @@ fun HomeScreen(
 @Composable
 fun DataStatItem(label: String, value: String, valueColor: Color) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            text = value,
-            style = MaterialTheme.typography.displaySmall.copy(
-                fontWeight = FontWeight.ExtraBold,
-                color = valueColor
-            )
-        )
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyMedium,
-            color = Color.Gray
-        )
+        Text(text = value, style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.ExtraBold, color = valueColor))
+        Text(text = label, style = MaterialTheme.typography.bodyMedium, color = Color.Gray)
     }
 }

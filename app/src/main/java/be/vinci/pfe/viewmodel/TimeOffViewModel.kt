@@ -1,61 +1,17 @@
 package be.vinci.pfe.viewmodel
 
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
-import androidx.media3.exoplayer.upstream.ParsingLoadable
 import be.vinci.pfe.model.dto.LeaveDto
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
-import java.time.format.DateTimeFormatter
 import java.util.Date
 
 class TimeOffViewModel : ViewModel() {
 
     private val _timeOffs = MutableStateFlow<List<LeaveDto>>(emptyList())
     val timeOffs: StateFlow<List<LeaveDto>> = _timeOffs.asStateFlow()
-
-    // Formatteur pour convertir les LocalDate en String, comme attendu par le DTO
-    private val odooDateFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
-
-    init {
-        loadInitialData()
-    }
-
-    private fun loadInitialData() {
-        viewModelScope.launch {
-            _timeOffs.value = listOf(
-                LeaveDto(
-                    id = 1,
-                    employeeId = 10,
-                    employeeName = "John Doe",
-                    typeId = 1,
-                    typeName = "Congés Payés",
-                    state = "PENDING",
-                    dateFrom = "2025-12-22",
-                    dateTo = "2025-12-26",
-                    numberOfDays = 5.0,
-                    name = "Vacances de Noël",
-                    department = "R&D"
-                ),
-                LeaveDto(
-                    id = 2,
-                    employeeId = 12,
-                    employeeName = "Jane Smith",
-                    typeId = 2,
-                    typeName = "Maladie",
-                    state = "APPROVED",
-                    dateFrom = "2025-11-10",
-                    dateTo = "2025-11-10",
-                    numberOfDays = 1.0,
-                    name = "Grippe",
-                    department = "Sales"
-                )
-            )
-        }
-    }
 
     fun approveRequest(id: Int) {
         _timeOffs.update { currentList ->

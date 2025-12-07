@@ -17,6 +17,7 @@ import be.vinci.pfe.ui.screens.ApprovalScreen
 import be.vinci.pfe.ui.screens.AssignTimeOffScreen
 import be.vinci.pfe.ui.screens.HomeScreen
 import be.vinci.pfe.ui.screens.LoginScreen
+import be.vinci.pfe.ui.screens.TimeOffRequestScreen
 import be.vinci.pfe.viewmodel.HomeViewModel
 import be.vinci.pfe.viewmodel.LoginViewModel
 import be.vinci.pfe.viewmodel.LoginViewModelFactory
@@ -51,7 +52,6 @@ fun MyNavGraph(navController: NavHostController, appContainer: AppContainer) {
         }
 
         // HOME
-        // HOME
         composable("home") {
             // 1. On instancie la Factory avec les dépendances nécessaires
             val factory = HomeViewModelFactory(
@@ -73,7 +73,8 @@ fun MyNavGraph(navController: NavHostController, appContainer: AppContainer) {
         composable(
             route = "time-off-req-form/{startDate}/{endDate}",
             arguments = listOf(
-                navArgument("startDate") { type = NavType.LongType }
+                navArgument("startDate") { type = NavType.LongType },
+                navArgument("endDate") { type = NavType.LongType }
             )
         ) { backStackEntry ->
             val startDate = backStackEntry.arguments?.getLong("startDate")
