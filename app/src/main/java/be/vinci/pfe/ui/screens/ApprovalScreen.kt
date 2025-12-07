@@ -29,6 +29,14 @@ fun ApprovalScreen(
     val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
 
+    var searchQuery by remember { mutableStateOf("") }
+    val filteredRequests = remember(requests, searchQuery) {
+        if (searchQuery.isBlank()) requests
+        else requests.filter {
+            it.employeeName?.contains(searchQuery, ignoreCase = true) == true
+        }
+    }
+
     LaunchedEffect(error) {
         error?.let { msg ->
             snackbarHostState.showSnackbar(msg, withDismissAction = true)
@@ -55,14 +63,35 @@ fun ApprovalScreen(
                 .padding(paddingValues)
                 .padding(16.dp)
         ) {
-            if (requests.isEmpty()) {
-                Box(modifier = Modifier.fillMaxWidth().padding(20.dp)) {
-                    Text("Aucune demande de congé.", style = MaterialTheme.typography.bodyMedium)
+
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                label = { Text("Rechercher un employé") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            if (filteredRequests.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(20.dp)
+                ) {
+                    Text(
+                        if (searchQuery.isBlank())
+                            "Aucune demande de congé."
+                        else
+                            "Aucun employé trouvé pour \"$searchQuery\".",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
                 }
             }
 
             LazyColumn {
-                items(requests) { req ->
+                items(filteredRequests) { req ->
                     TimeOffToApproveItem(
                         timeOff = req,
                         buttonsEnabled = !loading,
@@ -75,7 +104,10 @@ fun ApprovalScreen(
                                     false
                                 }
                                 if (!ok) {
-                                    snackbarHostState.showSnackbar("Impossible d'approuver la demande.", withDismissAction = true)
+                                    snackbarHostState.showSnackbar(
+                                        "Impossible d'approuver la demande.",
+                                        withDismissAction = true
+                                    )
                                 }
                             }
                         },
@@ -88,7 +120,10 @@ fun ApprovalScreen(
                                     false
                                 }
                                 if (!ok) {
-                                    snackbarHostState.showSnackbar("Impossible de refuser la demande.", withDismissAction = true)
+                                    snackbarHostState.showSnackbar(
+                                        "Impossible de refuser la demande.",
+                                        withDismissAction = true
+                                    )
                                 }
                             }
                         }
