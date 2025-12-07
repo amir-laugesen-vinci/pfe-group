@@ -6,7 +6,6 @@ import android.text.style.ForegroundColorSpan
 import android.text.style.RelativeSizeSpan
 import android.text.style.StyleSpan
 import android.widget.Toast
-import androidx.appcompat.R
 import androidx.appcompat.view.ContextThemeWrapper
 import androidx.compose.animation.*
 import androidx.compose.foundation.background
@@ -18,10 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,7 +41,11 @@ import org.threeten.bp.LocalDate
 data class BlockedPeriod(
     val start: LocalDate,
     val end: LocalDate,
-    val colorInt: Int
+    val colorInt: Int,
+    val leaveId: Int,
+    val typeName: String,
+    val status: String,
+    val description: String?
 )
 
 // ============================================================================
@@ -57,7 +57,8 @@ fun CustomCalendar(
     modifier: Modifier = Modifier,
     selectedDate: LocalDate? = null,
     blockedPeriods: List<BlockedPeriod> = emptyList(),
-    onRangeSelected: (startDate: LocalDate, endDate: LocalDate) -> Unit = { _, _ -> }
+    onRangeSelected: (startDate: LocalDate, endDate: LocalDate) -> Unit = { _, _ -> },
+    onLeaveClick: (BlockedPeriod) -> Unit = {}
 ) {
     var calendarMode by remember { mutableStateOf(CalendarMode.MONTHS) }
     var showCancelButton by remember { mutableStateOf(false) }
@@ -65,7 +66,7 @@ fun CustomCalendar(
 
     val interactionSource = remember { MutableInteractionSource() }
 
-    // Pré-calcul des jours bloqués (pour vérification rapide lors du clic)
+    // Pré-calcul des jours bloqués
     val allBlockedDays = remember(blockedPeriods) {
         blockedPeriods.flatMap { period ->
             var current = period.start
@@ -78,7 +79,7 @@ fun CustomCalendar(
         }.toSet()
     }
 
-    // Regroupement des jours par (couleur, type de forme) pour les décorateurs visuels
+    // Regroupement des jours par (couleur, type de forme)
     val decoratorData = remember(blockedPeriods) {
         val dataMap = mutableMapOf<Pair<Int, String>, MutableSet<CalendarDay>>()
 
@@ -87,7 +88,6 @@ fun CustomCalendar(
             while (!current.isAfter(period.end)) {
                 val day = CalendarDay.from(current.year, current.monthValue, current.dayOfMonth)
 
-                // Détermine la forme (Début, Fin, Milieu, ou Unique)
                 val type = when {
                     period.start == period.end -> "SINGLE"
                     current == period.start -> "START"
@@ -113,11 +113,12 @@ fun CustomCalendar(
             Box(modifier = Modifier.fillMaxWidth()) {
                 AndroidView(
                     factory = { context ->
-                        val contextThemeWrapper = ContextThemeWrapper(context, R.style.Theme_AppCompat_Light)
+                        // CORRECTION ICI : Utilisation du chemin complet pour le style
+                        val contextThemeWrapper = ContextThemeWrapper(context, androidx.appcompat.R.style.Theme_AppCompat_Light)
+
                         MaterialCalendarView(contextThemeWrapper).apply {
                             calendarViewRef = this
 
-                            // Configuration de base
                             state().edit()
                                 .setFirstDayOfWeek(DayOfWeek.SUNDAY)
                                 .setCalendarDisplayMode(calendarMode)
@@ -128,66 +129,59 @@ fun CustomCalendar(
                         }
                     },
                     update = { view ->
-                        // 1. Mise à jour de l'affichage
                         view.state().edit().setCalendarDisplayMode(calendarMode).commit()
-
-                        // 2. Gestion des Décorateurs (Visuel)
                         view.removeDecorators()
 
-                        // Texte
+                        // Décorateurs
                         view.addDecorator(TextVisibilityDecorator())
-
-                        // Périodes colorées
                         decoratorData.forEach { (key, days) ->
                             val (color, type) = key
                             val drawable = createDrawableForType(type, color)
                             view.addDecorator(BlockedDayDecorator(days, drawable))
                         }
-
-                        // Aujourd'hui
                         view.addDecorator(TodayDecorator())
 
+                        // ------------------------------------------------------------
+                        // GESTION DES CLICS (Mise à jour dynamique)
+                        // ------------------------------------------------------------
 
-                        // ====================================================================
-                        // CORRECTION MAJEURE : Les Listeners sont maintenant dans 'update'
-                        // Cela garantit qu'ils utilisent la version À JOUR de 'allBlockedDays'
-                        // ====================================================================
-
-                        // Listener clic simple
+                        // 1. Clic Simple
                         view.setOnDateChangedListener { widget, date, selected ->
-                            // VÉRIFICATION : Est-ce un jour bloqué (congé) ?
                             if (allBlockedDays.contains(date)) {
-                                // Si oui, on force la désélection immédiate
-                                // (Important si le décorateur visuel n'a pas suffi)
-                                widget.setDateSelected(date, false)
-                                Toast.makeText(view.context, "Ce jour est un congé (indisponible)", Toast.LENGTH_SHORT).show()
+                                if (selected) widget.setDateSelected(date, false)
+
+                                val clickedLeave = blockedPeriods.find { period ->
+                                    !date.date.isBefore(period.start) && !date.date.isAfter(period.end)
+                                }
+
+                                if (clickedLeave != null) {
+                                    onLeaveClick(clickedLeave)
+                                } else {
+                                    Toast.makeText(view.context, "Ce jour est un congé", Toast.LENGTH_SHORT).show()
+                                }
                                 return@setOnDateChangedListener
                             }
 
-                            // Sinon, comportement normal
                             if (widget.selectionMode == MaterialCalendarView.SELECTION_MODE_SINGLE) {
-                                if (!selected) {
-                                    widget.post { widget.setDateSelected(date, true) }
-                                }
+                                if (!selected) widget.post { widget.setDateSelected(date, true) }
                                 onRangeSelected(date.date, date.date)
                             }
                         }
 
-                        // Listener clic long
+                        // 2. Clic Long
                         view.setOnDateLongClickListener { widget, date ->
-                            // VÉRIFICATION 1 : Pas dans le passé
                             if (date.date.isBefore(LocalDate.now())) {
                                 Toast.makeText(view.context, "Impossible de sélectionner le passé", Toast.LENGTH_SHORT).show()
                                 return@setOnDateLongClickListener
                             }
-
-                            // VÉRIFICATION 2 : Pas un jour bloqué
                             if (allBlockedDays.contains(date)) {
-                                Toast.makeText(view.context, "Ce jour est un congé (indisponible)", Toast.LENGTH_SHORT).show()
+                                val clickedLeave = blockedPeriods.find { period ->
+                                    !date.date.isBefore(period.start) && !date.date.isAfter(period.end)
+                                }
+                                if (clickedLeave != null) onLeaveClick(clickedLeave)
                                 return@setOnDateLongClickListener
                             }
 
-                            // Si tout est OK
                             widget.clearSelection()
                             widget.selectionMode = MaterialCalendarView.SELECTION_MODE_RANGE
                             widget.setDateSelected(date, true)
@@ -195,12 +189,10 @@ fun CustomCalendar(
                             Toast.makeText(view.context, "Sélectionnez la date de fin", Toast.LENGTH_SHORT).show()
                         }
 
-                        // Listener fin de sélection de plage
+                        // 3. Fin de sélection plage
                         view.setOnRangeSelectedListener { widget, dates ->
                             if (dates.isNotEmpty()) {
-                                // Vérifie si la plage contient des jours interdits au milieu
                                 val hasBlockedDays = dates.any { allBlockedDays.contains(it) }
-
                                 if (hasBlockedDays) {
                                     widget.clearSelection()
                                     Toast.makeText(view.context, "La sélection inclut des jours indisponibles", Toast.LENGTH_SHORT).show()
@@ -213,70 +205,32 @@ fun CustomCalendar(
                             }
                         }
 
-                        // Rafraîchir les décorateurs
                         view.invalidateDecorators()
                     },
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                // Bouton pour changer de vue (mois/semaine)
                 IconButton(
-                    onClick = {
-                        calendarMode = if (calendarMode == CalendarMode.WEEKS) {
-                            CalendarMode.MONTHS
-                        } else {
-                            CalendarMode.WEEKS
-                        }
-                    },
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(top = 4.dp, end = 56.dp)
+                    onClick = { calendarMode = if (calendarMode == CalendarMode.WEEKS) CalendarMode.MONTHS else CalendarMode.WEEKS },
+                    modifier = Modifier.align(Alignment.TopEnd).padding(top = 4.dp, end = 56.dp)
                 ) {
-                    Icon(
-                        imageVector = if (calendarMode == CalendarMode.MONTHS) {
-                            Icons.Default.DateRange
-                        } else {
-                            Icons.Default.CalendarMonth
-                        },
-                        contentDescription = "Changer la vue",
-                        tint = Color.Gray
-                    )
+                    Icon(if (calendarMode == CalendarMode.MONTHS) Icons.Default.DateRange else Icons.Default.CalendarMonth, "Vue", tint = Color.Gray)
                 }
             }
 
-            // Bouton Annuler (visible uniquement pendant la sélection de plage)
-            AnimatedVisibility(
-                visible = showCancelButton,
-                enter = expandVertically() + fadeIn(),
-                exit = shrinkVertically() + fadeOut()
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    contentAlignment = Alignment.Center
-                ) {
+            AnimatedVisibility(visible = showCancelButton) {
+                Box(modifier = Modifier.fillMaxWidth().padding(16.dp, 8.dp), contentAlignment = Alignment.Center) {
                     Box(
                         contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(44.dp)
-                            .clip(RoundedCornerShape(12.dp))
+                        modifier = Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(12.dp))
                             .background(Color(0xFFC9372E))
-                            .clickable(
-                                interactionSource = interactionSource,
-                                indication = null
-                            ) {
+                            .clickable(interactionSource = interactionSource, indication = null) {
                                 calendarViewRef?.clearSelection()
                                 calendarViewRef?.selectionMode = MaterialCalendarView.SELECTION_MODE_SINGLE
                                 showCancelButton = false
                             }
                     ) {
-                        Icon(
-                            Icons.Default.Close,
-                            contentDescription = "Annuler",
-                            tint = Color.White
-                        )
+                        Icon(Icons.Default.Close, "Annuler", tint = Color.White)
                     }
                 }
             }
@@ -292,8 +246,6 @@ private fun createDrawableForType(type: String, color: Int): GradientDrawable {
     return GradientDrawable().apply {
         shape = GradientDrawable.RECTANGLE
         setColor(color)
-
-        // Définition des coins arrondis
         cornerRadii = when (type) {
             "SINGLE" -> floatArrayOf(15f, 15f, 15f, 15f, 30f, 30f, 30f, 30f)
             "START" -> floatArrayOf(15f, 15f, 0f, 0f, 0f, 0f, 30f, 30f)
@@ -303,32 +255,15 @@ private fun createDrawableForType(type: String, color: Int): GradientDrawable {
     }
 }
 
-// ============================================================================
-// DÉCORATEURS
-// ============================================================================
-
-/** Décorateur pour appliquer un background (drawable) à un set de jours */
-class BlockedDayDecorator(
-    private val days: Set<CalendarDay>,
-    private val drawable: GradientDrawable
-) : DayViewDecorator {
-
-    override fun shouldDecorate(day: CalendarDay): Boolean {
-        return days.contains(day)
-    }
-
+class BlockedDayDecorator(private val days: Set<CalendarDay>, private val drawable: GradientDrawable) : DayViewDecorator {
+    override fun shouldDecorate(day: CalendarDay): Boolean = days.contains(day)
     override fun decorate(view: DayViewFacade) {
         view.setBackgroundDrawable(drawable)
-        // Désactive visuellement et logiquement le jour dans la vue
-        view.setDaysDisabled(true)
     }
 }
 
 class TextVisibilityDecorator : DayViewDecorator {
-    override fun shouldDecorate(day: CalendarDay): Boolean {
-        return true
-    }
-
+    override fun shouldDecorate(day: CalendarDay): Boolean = true
     override fun decorate(view: DayViewFacade) {
         view.addSpan(StyleSpan(Typeface.BOLD))
         view.addSpan(RelativeSizeSpan(1.2f))
@@ -338,37 +273,12 @@ class TextVisibilityDecorator : DayViewDecorator {
 
 class TodayDecorator : DayViewDecorator {
     private val today = CalendarDay.today()
-
-    override fun shouldDecorate(day: CalendarDay): Boolean {
-        return day == today
-    }
-
+    override fun shouldDecorate(day: CalendarDay): Boolean = day == today
     override fun decorate(view: DayViewFacade) {
         view.addSpan(object : android.text.style.LineBackgroundSpan {
-            override fun drawBackground(
-                canvas: android.graphics.Canvas,
-                paint: android.graphics.Paint,
-                left: Int,
-                right: Int,
-                top: Int,
-                baseline: Int,
-                bottom: Int,
-                text: CharSequence,
-                start: Int,
-                end: Int,
-                lineNumber: Int
-            ) {
-                val savedLayer = canvas.saveLayer(null, null)
-                val circlePaint = android.graphics.Paint().apply {
-                    color = android.graphics.Color.parseColor("#C9372E")
-                    style = android.graphics.Paint.Style.FILL
-                    isAntiAlias = true
-                }
-                val radius = 36f
-                val cx = (left + right) / 2f
-                val cy = (top + bottom) / 2f
-                canvas.drawCircle(cx, cy, radius, circlePaint)
-                canvas.restoreToCount(savedLayer)
+            override fun drawBackground(c: android.graphics.Canvas, p: android.graphics.Paint, l: Int, r: Int, t: Int, b: Int, b2: Int, txt: CharSequence, s: Int, e: Int, ln: Int) {
+                val p2 = android.graphics.Paint().apply { color = android.graphics.Color.parseColor("#C9372E"); style = android.graphics.Paint.Style.FILL; isAntiAlias = true }
+                c.drawCircle((l + r) / 2f, (t + b) / 2f, 36f, p2)
             }
         })
     }
