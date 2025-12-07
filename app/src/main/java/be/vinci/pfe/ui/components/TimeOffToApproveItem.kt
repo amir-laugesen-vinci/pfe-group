@@ -10,8 +10,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import be.vinci.pfe.model.dto.LeaveDto
-import be.vinci.pfe.model.dto.TimeOff
-import be.vinci.pfe.model.dto.TimeOffStatus
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -19,7 +17,8 @@ import java.util.*
 fun TimeOffToApproveItem(
     timeOff: LeaveDto,
     onApprove: (Int) -> Unit,
-    onReject: (Int) -> Unit
+    onReject: (Int) -> Unit,
+    buttonsEnabled: Boolean = true // nouveau param
 ) {
 
     val typeColor = when (timeOff.typeName) {
@@ -31,7 +30,7 @@ fun TimeOffToApproveItem(
     }
 
     val statusColor = when (timeOff.state) {
-        "confirm" -> Color(0xFF4CAF50)
+        "validate", "confirm" -> Color(0xFF4CAF50)
         "refuse" -> Color(0xFFF44336)
         else -> Color(0xFFFF9800)
     }
@@ -68,13 +67,13 @@ fun TimeOffToApproveItem(
                     }
 
                     Text(
-                        text = "${timeOff.dateFrom} - ${timeOff.dateTo}",
+                        text = "${timeOff.dateFrom ?: "-"} - ${timeOff.dateTo ?: "-"}",
                         color = Color.Gray,
                         style = MaterialTheme.typography.bodySmall
                     )
 
                     Text(
-                        text = "Par ${timeOff.employeeName}",
+                        text = "Par ${timeOff.employeeName ?: "—"}",
                         color = Color.DarkGray,
                         style = MaterialTheme.typography.bodySmall
                     )
@@ -82,7 +81,7 @@ fun TimeOffToApproveItem(
 
                 Text(
                     text = when (timeOff.state) {
-                        "confirm" -> "Approuvé"
+                        "validate", "confirm" -> "Approuvé"
                         "refuse" -> "Refusé"
                         else -> "En attente"
                     },
@@ -96,14 +95,16 @@ fun TimeOffToApproveItem(
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Button(
                     modifier = Modifier.weight(1f),
-                    onClick = { onApprove(timeOff.id) }
+                    onClick = { onApprove(timeOff.id) },
+                    enabled = buttonsEnabled
                 ) {
                     Text("Approuver")
                 }
 
                 OutlinedButton(
                     modifier = Modifier.weight(1f),
-                    onClick = { onReject(timeOff.id) }
+                    onClick = { onReject(timeOff.id) },
+                    enabled = buttonsEnabled
                 ) {
                     Text("Refuser")
                 }

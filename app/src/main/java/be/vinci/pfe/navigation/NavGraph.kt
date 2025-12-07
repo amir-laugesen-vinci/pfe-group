@@ -20,34 +20,47 @@ import be.vinci.pfe.viewmodel.TimeOffViewModel
 import be.vinci.pfe.viewmodel.TimeOffViewModelFactory
 
 @Composable
-fun MyNavGraph(navController: NavHostController, appContainer : AppContainer) {
+fun MyNavGraph(
+    navController: NavHostController,
+    appContainer: AppContainer
+) {
     val timeOffViewModel: TimeOffViewModel = viewModel(
-        factory = TimeOffViewModelFactory(appContainer.leaveRepository)
+        factory = TimeOffViewModelFactory(
+            appContainer.leaveRepository,
+            appContainer.profileRepository,
+            appContainer.leaveTypeRepository
+        )
     )
 
-    NavHost(navController = navController, startDestination = "login") {
-        composable("home") {
-            print("Hello World")
-            HomeScreen(PaddingValues.Zero, navController = navController)
-        }
-        composable("time-off-req-form/{selectedDate}") { backStackEntry ->
-            val selectedDate = backStackEntry.arguments?.getLong("selectedDate")
-            TimeOffRequestScreen(navController = navController, dateMillis = selectedDate)
-        }
-        composable ("login") {
-            val viewModel : LoginViewModel = viewModel(
+    NavHost(
+        navController = navController,
+        startDestination = "login"
+    ) {
+        composable("login") {
+            val viewModel: LoginViewModel = viewModel(
                 factory = LoginViewModelFactory(
                     appContainer.authRepository,
                     appContainer.profileRepository
                 )
             )
             val state by viewModel.state.collectAsStateWithLifecycle()
+
             LoginScreen(
                 state = state,
                 onEmailChanged = viewModel::onEmailChanged,
                 onPasswordChanged = viewModel::onPasswordChanged,
                 onLoginClicked = viewModel::onLoginClicked,
                 navController = navController
+            )
+        }
+        composable("home") {
+            HomeScreen(PaddingValues.Zero, navController = navController)
+        }
+        composable("time-off-req-form/{selectedDate}") { backStackEntry ->
+            val selectedDate = backStackEntry.arguments?.getLong("selectedDate")
+            TimeOffRequestScreen(
+                navController = navController,
+                dateMillis = selectedDate
             )
         }
         composable("approval") {

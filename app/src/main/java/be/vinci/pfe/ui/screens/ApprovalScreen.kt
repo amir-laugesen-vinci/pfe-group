@@ -12,6 +12,8 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import be.vinci.pfe.ui.components.TimeOffToApproveItem
 import be.vinci.pfe.viewmodel.TimeOffViewModel
+import kotlinx.coroutines.launch
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -19,8 +21,20 @@ fun ApprovalScreen(
     navController: NavController,
     vm: TimeOffViewModel
 ) {
-    // 🔄 Observe StateFlow<List<LeaveDto>>
-    val requests by vm.timeOffs.collectAsState()
+
+    val requests by vm.timeOffs.collectAsStateWithLifecycle()
+    val loading by vm.loading.collectAsStateWithLifecycle()
+    val error by vm.error.collectAsStateWithLifecycle()
+
+    val coroutineScope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(error) {
+        error?.let { msg ->
+            snackbarHostState.showSnackbar(msg, withDismissAction = true)
+            vm.clearError()
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -32,7 +46,8 @@ fun ApprovalScreen(
                     }
                 }
             )
-        }
+        },
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) }
     ) { paddingValues ->
 
         Column(
@@ -40,12 +55,43 @@ fun ApprovalScreen(
                 .padding(paddingValues)
                 .padding(16.dp)
         ) {
+            if (requests.isEmpty()) {
+                Box(modifier = Modifier.fillMaxWidth().padding(20.dp)) {
+                    Text("Aucune demande de congé.", style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+
             LazyColumn {
                 items(requests) { req ->
                     TimeOffToApproveItem(
                         timeOff = req,
-                        onApprove = { vm.approve(it) },
-                        onReject = { vm.reject(it) }
+                        buttonsEnabled = !loading,
+                        onApprove = { id ->
+                            coroutineScope.launch {
+                                val ok = try {
+                                    vm.approve(id)
+                                } catch (t: Throwable) {
+                                    vm.clearError()
+                                    false
+                                }
+                                if (!ok) {
+                                    snackbarHostState.showSnackbar("Impossible d'approuver la demande.", withDismissAction = true)
+                                }
+                            }
+                        },
+                        onReject = { id ->
+                            coroutineScope.launch {
+                                val ok = try {
+                                    vm.reject(id)
+                                } catch (t: Throwable) {
+                                    vm.clearError()
+                                    false
+                                }
+                                if (!ok) {
+                                    snackbarHostState.showSnackbar("Impossible de refuser la demande.", withDismissAction = true)
+                                }
+                            }
+                        }
                     )
                 }
             }
