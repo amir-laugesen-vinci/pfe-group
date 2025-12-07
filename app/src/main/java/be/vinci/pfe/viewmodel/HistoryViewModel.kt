@@ -3,8 +3,6 @@ package be.vinci.pfe.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import be.vinci.pfe.model.dto.LeaveDto
-import be.vinci.pfe.model.dto.TimeOffHistory
-import be.vinci.pfe.model.dto.TimeOffHistoryStatus
 import be.vinci.pfe.repository.AuthRepository
 import be.vinci.pfe.repository.LeaveRepository
 import kotlinx.coroutines.Dispatchers
@@ -42,6 +40,8 @@ class HistoryViewModel(
                     authRepository.getCurrentSession()
                 }
                 if (session != null) {
+
+                    val localLeave =
                     val historyList = withContext(Dispatchers.IO){
                         leaveRepository.getLeavesByEmployee(session.uid)
                     }

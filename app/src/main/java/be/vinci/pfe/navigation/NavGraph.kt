@@ -72,10 +72,5 @@ fun MyNavGraph(navController: NavHostController, appContainer : AppContainer) {
             )
             )
         }
-        composable ("time-off-modify/{timeOffId}", arguments = listOf(
-            navArgument("timeOffId") { type = NavType.IntType }
-        )){
-            TimeOffModifyScreen(navController = navController, viewModel = viewModel())
-        }
     }
 }
