@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -33,6 +34,9 @@ import be.vinci.pfe.ui.components.StatusFilterRow
 import be.vinci.pfe.ui.components.TimeOffCard
 import be.vinci.pfe.viewmodel.HistoryViewModel
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -77,7 +81,11 @@ fun HistoryScreen(
                 )
             }
             Spacer(modifier = Modifier.height(8.dp))
-            Box(
+            PullToRefreshBox(
+                isRefreshing = uiState.isRefreshing,
+                onRefresh = { viewModel.refresh() },
+                modifier = Modifier.fillMaxSize()
+            ) { Box(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center
             ) {
@@ -85,7 +93,7 @@ fun HistoryScreen(
                     uiState.isLoading -> {
                         CircularProgressIndicator()
                     }
-                    uiState.error != null -> {
+                    uiState.error != null && uiState.filteredTimeOffs.isEmpty()  -> {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
                                 text = "Oups !",
@@ -110,19 +118,35 @@ fun HistoryScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                         modifier = Modifier.fillMaxSize().align(Alignment.TopStart) // Important pour que la liste commence en haut
                     ) {
+                        if (uiState.error != null) {
+                            item {
+                                Card(
+                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+                                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
+                                ) {
+                                    Text(
+                                        text = uiState.error ?: "",
+                                        color = MaterialTheme.colorScheme.onErrorContainer,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        modifier = Modifier.padding(8.dp)
+                                    )
+                                }
+                            }
+                        }
                         items(items = uiState.filteredTimeOffs) { timeOff ->
                             TimeOffCard(
-                                    leave = timeOff,
-                                    navController = navController
-                                )
-                            }
-                            item {
-                                Spacer(modifier = Modifier.height(80.dp))
-                            }
+                                leave = timeOff,
+                                navController = navController
+                            )
+                        }
+                        item {
+                            Spacer(modifier = Modifier.height(80.dp))
                         }
                     }
                 }
-            }
+                }
+            }}
+
         }
     }
 }

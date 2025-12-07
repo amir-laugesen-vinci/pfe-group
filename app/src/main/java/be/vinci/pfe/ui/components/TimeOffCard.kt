@@ -36,9 +36,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import be.vinci.pfe.model.dto.LeaveDto
-import be.vinci.pfe.model.dto.TimeOff
-import be.vinci.pfe.model.dto.TimeOffHistory
-import be.vinci.pfe.model.dto.TimeOffStatus
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
@@ -91,19 +88,21 @@ fun TimeOffCard (
                         fontWeight = FontWeight.SemiBold
                     )
                 }
-                IconButton(
-                    onClick = {
-                        navController.navigate("time-off-modify/${leave.id}")
+                if( leave.state == "refuse" || leave.state == "validate1")
+                {
+                    IconButton(
+                        onClick = {
+                            navController.navigate("time-off-modify/${leave.id}")
+                        }
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Settings,
+                            contentDescription = "Modifier",
+                            tint = Color.White.copy(alpha = 0.9f),
+                            modifier = Modifier.size(24.dp)
+                        )
                     }
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Settings,
-                        contentDescription = "Modifier",
-                        tint = Color.White.copy(alpha = 0.9f),
-                        modifier = Modifier.size(24.dp)
-                    )
                 }
-
             }
             Column(
                 modifier = Modifier

@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.plus
 import kotlinx.coroutines.withContext
 
 data class HistoryState(
@@ -18,7 +19,8 @@ data class HistoryState(
     val filteredTimeOffs: List<LeaveDto> = emptyList(),
     val selectedFilter: String? = null,
     val isLoading: Boolean = false,
-    val error: String? = null
+    val error: String? = null,
+    val isRefreshing: Boolean = false
 )
 
 class HistoryViewModel(
@@ -40,18 +42,35 @@ class HistoryViewModel(
                     authRepository.getCurrentSession()
                 }
                 if (session != null) {
+                    val localLeave = withContext(Dispatchers.IO){
+                        leaveRepository.getLocalLeave()
+                    }
+                    _uiState.update { it.copy(
+                        isLoading = false,
+                        timeOffs = localLeave,
+                        filteredTimeOffs = localLeave
+                    ) }
+                    try {
+                        val remoteList = withContext(Dispatchers.IO){
+                            leaveRepository.refreshLeaveFromApi(session.uid)
+                        }
+                        _uiState.update {
+                            it.copy(
+                                timeOffs = remoteList,
+                                filteredTimeOffs = remoteList,
+                                error = null
+                            )
+                        }
+                    }catch (e: Exception){
+                        _uiState.update {
+                            it.copy(
+                                isLoading = false,
+                                error = "Mode hors ligne : Données locales affichées"
+                            )
+                        }
+                    }
 
-                    val localLeave =
-                    val historyList = withContext(Dispatchers.IO){
-                        leaveRepository.getLeavesByEmployee(session.uid)
-                    }
-                    _uiState.update {
-                        it.copy(
-                            isLoading = false,
-                            timeOffs = historyList,
-                            filteredTimeOffs = historyList
-                        )
-                    }
+
                 }else{
                     _uiState.update { it.copy(isLoading = false, error = "utilisateur non connecter") }
                 }
@@ -79,6 +98,35 @@ class HistoryViewModel(
 
     fun clearFilter() {
         filteredByStatus(null)
+    }
+
+    fun refresh() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isRefreshing = true) }
+            try {
+                val session = withContext(Dispatchers.IO) { authRepository.getCurrentSession() }
+                if(session != null) {
+                    val freshLeaves = withContext(Dispatchers.IO) {
+                        leaveRepository.refreshLeaveFromApi(session.uid)
+                    }
+                    _uiState.update {
+                        it.copy(
+                            timeOffs = freshLeaves,
+                            filteredTimeOffs = if (it.selectedFilter != null) {
+                                freshLeaves.filter { leave -> leave.state == it.selectedFilter }
+                            } else {
+                                freshLeaves
+                            },
+                            error = null
+                        )
+                    }
+                }
+            }catch (e: Exception){
+                _uiState.update { it.copy(error = "pas de connection") }
+            }finally {
+                _uiState.update { it.copy( isRefreshing = false) }
+            }
+        }
     }
 
 }

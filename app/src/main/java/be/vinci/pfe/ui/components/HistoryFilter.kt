@@ -32,8 +32,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.room.util.copy
-import be.vinci.pfe.model.dto.TimeOffHistory
-import be.vinci.pfe.model.dto.TimeOffHistoryStatus
 
 val FILTER_OPTIONS = listOf(
     "confirmed",  // En attente

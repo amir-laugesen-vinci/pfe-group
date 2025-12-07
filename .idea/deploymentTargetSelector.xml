@@ -4,10 +4,10 @@
     <selectionStates>
       <SelectionState runConfigName="app">
         <option name="selectionMode" value="DROPDOWN" />
-        <DropdownSelection timestamp="2025-12-05T21:49:06.144107500Z">
+        <DropdownSelection timestamp="2025-12-07T21:51:22.864577700Z">
           <Target type="DEFAULT_BOOT">
             <handle>
-              <DeviceId pluginId="LocalEmulator" identifier="path=C:\Users\tsung\.android\avd\samsung_24.avd" />
+              <DeviceId pluginId="PhysicalDevice" identifier="serial=R3CXB03AHSH" />
             </handle>
           </Target>
         </DropdownSelection>

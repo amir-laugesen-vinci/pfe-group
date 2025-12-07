@@ -7,11 +7,13 @@ import be.vinci.pfe.db.dao.EmployeeDao
 import be.vinci.pfe.db.dao.UserDao
 import be.vinci.pfe.db.UserEntity
 import be.vinci.pfe.db.EmployeeEntity
+import be.vinci.pfe.db.dao.LeaveDao
 
 @Database(
     entities = [
         EmployeeEntity::class,
-        UserEntity::class
+        UserEntity::class,
+        LeaveEntity::class
     ],
     version = 1,
     exportSchema = false
@@ -19,4 +21,6 @@ import be.vinci.pfe.db.EmployeeEntity
 abstract class AppDatabase : RoomDatabase() {
     abstract fun userDao(): UserDao
     abstract fun employeeDao(): EmployeeDao
+
+    abstract fun leaveDao(): LeaveDao
 }
