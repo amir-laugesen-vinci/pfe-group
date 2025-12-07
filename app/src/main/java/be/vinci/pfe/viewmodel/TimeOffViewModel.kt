@@ -43,7 +43,6 @@ class TimeOffViewModel(
         _error.value = null
     }
 
-    /** DEVient suspend ! */
     suspend fun loadAllData() {
         try {
             _loading.value = true
