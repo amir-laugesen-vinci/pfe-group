@@ -1,6 +1,5 @@
 package be.vinci.pfe.repository
 
-import be.vinci.pfe.db.dao.LeaveDao
 import be.vinci.pfe.model.dto.LeaveDto
 import be.vinci.pfe.model.mapper.toDto
 import be.vinci.pfe.model.mapper.toEntity
@@ -8,8 +7,7 @@ import be.vinci.pfe.service.api.LeaveApiService
 
 class LeaveRepository(
     private val leaveApiService: LeaveApiService,
-    private val authRepository: AuthRepository,
-    private val leaveDao: LeaveDao
+    private val authRepository: AuthRepository
 ) {
 
     /**
@@ -135,16 +133,7 @@ class LeaveRepository(
             name = name
         )
     }
-    suspend fun getLocalLeave(): List<LeaveDto>{
-        return  leaveDao.getMyLeave().map { it.toDto() }
-    }
 
-    suspend fun refreshLeaveFromApi(id: Int): List<LeaveDto>{
-        val remoteDtos = getLeavesByEmployee(id)
-        val entities = remoteDtos.map { it.toEntity() }
-        leaveDao.insertAll(entities)
-        return remoteDtos;
-    }
 }
 
 

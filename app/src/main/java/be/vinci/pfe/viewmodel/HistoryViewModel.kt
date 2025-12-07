@@ -42,17 +42,14 @@ class HistoryViewModel(
                     authRepository.getCurrentSession()
                 }
                 if (session != null) {
-                    val localLeave = withContext(Dispatchers.IO){
-                        leaveRepository.getLocalLeave()
-                    }
-                    _uiState.update { it.copy(
-                        isLoading = false,
-                        timeOffs = localLeave,
-                        filteredTimeOffs = localLeave
-                    ) }
+                        // recupere les leave local
+//                    val localLeave = withContext(Dispatchers.IO){
+//                        leaveRepository.getLocalLeave()
+//                    }
+                    // essaye de recupere en remote
                     try {
                         val remoteList = withContext(Dispatchers.IO){
-                            leaveRepository.refreshLeaveFromApi(session.uid)
+                            leaveRepository.getLeavesByEmployee(session.uid)
                         }
                         _uiState.update {
                             it.copy(
@@ -62,6 +59,7 @@ class HistoryViewModel(
                             )
                         }
                     }catch (e: Exception){
+                        // essaye de recupere en local
                         _uiState.update {
                             it.copy(
                                 isLoading = false,
@@ -107,7 +105,7 @@ class HistoryViewModel(
                 val session = withContext(Dispatchers.IO) { authRepository.getCurrentSession() }
                 if(session != null) {
                     val freshLeaves = withContext(Dispatchers.IO) {
-                        leaveRepository.refreshLeaveFromApi(session.uid)
+                        leaveRepository.getLeavesByEmployee(session.uid)
                     }
                     _uiState.update {
                         it.copy(
