@@ -10,15 +10,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
-import be.vinci.pfe.MainActivity
 import be.vinci.pfe.ui.components.CustomCalendar
-import be.vinci.pfe.ui.findActivity
 import be.vinci.pfe.viewmodel.TimeOffRequestViewModel
-import be.vinci.pfe.viewmodel.ViewModelFactory
 import org.threeten.bp.Instant
 import org.threeten.bp.LocalDate
 import org.threeten.bp.ZoneId
@@ -30,11 +25,7 @@ import java.util.Locale
 @Composable
 fun TimeOffRequestScreen(
     navController: NavController,
-    viewModel: TimeOffRequestViewModel = viewModel(
-        factory = ViewModelFactory(
-            (LocalContext.current.findActivity() as MainActivity).appContainer
-        )
-    ),
+    viewModel: TimeOffRequestViewModel,
     startDate: Long?,
     endDate: Long?
 ) {

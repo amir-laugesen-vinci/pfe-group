@@ -22,6 +22,8 @@ import be.vinci.pfe.viewmodel.LoginViewModel
 import be.vinci.pfe.viewmodel.LoginViewModelFactory
 import be.vinci.pfe.viewmodel.TimeOffViewModel
 import be.vinci.pfe.viewmodel.HomeViewModelFactory
+import be.vinci.pfe.viewmodel.TimeOffRequestViewModel
+import be.vinci.pfe.viewmodel.TimeOffRequestViewModelFactory
 
 @SuppressLint("ViewModelConstructorInComposable")
 @Composable
@@ -76,7 +78,14 @@ fun MyNavGraph(navController: NavHostController, appContainer: AppContainer) {
         ) { backStackEntry ->
             val startDate = backStackEntry.arguments?.getLong("startDate")
             val endDate = backStackEntry.arguments?.getLong("endDate")
-            TimeOffRequestScreen(navController = navController, startDate = startDate, endDate = endDate)
+            val factory = TimeOffRequestViewModelFactory(
+                leaveRepository = appContainer.leaveRepository,
+                leaveAllocationRepository = appContainer.leaveAllocationRepository,
+                profileRepository = appContainer.profileRepository
+            )
+
+            val timeOffRequestViewModel: TimeOffRequestViewModel = viewModel(factory = factory)
+            TimeOffRequestScreen(navController = navController, viewModel = timeOffRequestViewModel, startDate = startDate, endDate = endDate)
         }
 
         // AUTRES ÉCRANS
