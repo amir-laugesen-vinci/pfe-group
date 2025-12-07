@@ -110,4 +110,29 @@ class TimeOffViewModel(
             _loading.value = false
         }
     }
+
+    suspend fun updateDates(
+        leaveId: Int,
+        newStart: String,
+        newEnd: String
+    ): Boolean {
+        return try {
+            _loading.value = true
+
+            leaveRepository.updateLeave(
+                leaveId = leaveId,
+                dateFrom = newStart,
+                dateTo = newEnd
+            )
+
+            loadAllData()
+            true
+
+        } catch (e: Exception) {
+            _error.value = e.message ?: "Erreur inconnue"
+            false
+        } finally {
+            _loading.value = false
+        }
+    }
 }

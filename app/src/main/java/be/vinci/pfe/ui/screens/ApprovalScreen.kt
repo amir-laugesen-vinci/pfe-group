@@ -10,10 +10,13 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
+import be.vinci.pfe.model.dto.LeaveDto
 import be.vinci.pfe.ui.components.TimeOffToApproveItem
 import be.vinci.pfe.viewmodel.TimeOffViewModel
 import kotlinx.coroutines.launch
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import java.text.SimpleDateFormat
+import java.util.*
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -21,13 +24,16 @@ fun ApprovalScreen(
     navController: NavController,
     vm: TimeOffViewModel
 ) {
-
     val requests by vm.timeOffs.collectAsStateWithLifecycle()
     val loading by vm.loading.collectAsStateWithLifecycle()
     val error by vm.error.collectAsStateWithLifecycle()
 
     val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
+
+    var editingLeave by remember { mutableStateOf<LeaveDto?>(null) }
+    var newStartDate by remember { mutableStateOf("") }
+    var newEndDate by remember { mutableStateOf("") }
 
     var searchQuery by remember { mutableStateOf("") }
     val filteredRequests = remember(requests, searchQuery) {
@@ -74,22 +80,6 @@ fun ApprovalScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            if (filteredRequests.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(20.dp)
-                ) {
-                    Text(
-                        if (searchQuery.isBlank())
-                            "Aucune demande de congé."
-                        else
-                            "Aucun employé trouvé pour \"$searchQuery\".",
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                }
-            }
-
             LazyColumn {
                 items(filteredRequests) { req ->
                     TimeOffToApproveItem(
@@ -97,39 +87,74 @@ fun ApprovalScreen(
                         buttonsEnabled = !loading,
                         onApprove = { id ->
                             coroutineScope.launch {
-                                val ok = try {
-                                    vm.approve(id)
-                                } catch (t: Throwable) {
-                                    vm.clearError()
-                                    false
-                                }
-                                if (!ok) {
-                                    snackbarHostState.showSnackbar(
-                                        "Impossible d'approuver la demande.",
-                                        withDismissAction = true
-                                    )
-                                }
+                                val ok = vm.approve(id)
+                                if (!ok) snackbarHostState.showSnackbar("Échec de l’approbation")
                             }
                         },
                         onReject = { id ->
                             coroutineScope.launch {
-                                val ok = try {
-                                    vm.reject(id)
-                                } catch (t: Throwable) {
-                                    vm.clearError()
-                                    false
-                                }
-                                if (!ok) {
-                                    snackbarHostState.showSnackbar(
-                                        "Impossible de refuser la demande.",
-                                        withDismissAction = true
-                                    )
-                                }
+                                val ok = vm.reject(id)
+                                if (!ok) snackbarHostState.showSnackbar("Échec du refus")
                             }
+                        },
+                        onEdit = { leave ->
+                            editingLeave = leave
+                            newStartDate = leave.dateFrom ?: ""
+                            newEndDate = leave.dateTo ?: ""
                         }
                     )
                 }
             }
         }
+    }
+
+    if (editingLeave != null) {
+        AlertDialog(
+            onDismissRequest = { editingLeave = null },
+            title = { Text("Modifier les dates") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+
+                    OutlinedTextField(
+                        value = newStartDate,
+                        onValueChange = { newStartDate = it },
+                        label = { Text("Date début (YYYY-MM-DD)") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    OutlinedTextField(
+                        value = newEndDate,
+                        onValueChange = { newEndDate = it },
+                        label = { Text("Date fin (YYYY-MM-DD)") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        coroutineScope.launch {
+                            val ok = vm.updateDates(
+                                leaveId = editingLeave!!.id,
+                                newStart = newStartDate,
+                                newEnd = newEndDate
+                            )
+
+                            if (!ok) {
+                                snackbarHostState.showSnackbar("Échec de la modification")
+                            }
+                            editingLeave = null
+                        }
+                    }
+                ) {
+                    Text("Enregistrer")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { editingLeave = null }) {
+                    Text("Annuler")
+                }
+            }
+        )
     }
 }

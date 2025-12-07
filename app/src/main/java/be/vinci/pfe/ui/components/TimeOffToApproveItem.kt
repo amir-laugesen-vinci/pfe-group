@@ -10,15 +10,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import be.vinci.pfe.model.dto.LeaveDto
-import java.text.SimpleDateFormat
-import java.util.*
 
 @Composable
 fun TimeOffToApproveItem(
     timeOff: LeaveDto,
     onApprove: (Int) -> Unit,
     onReject: (Int) -> Unit,
-    buttonsEnabled: Boolean = true // nouveau param
+    onEdit: (LeaveDto) -> Unit,
+    buttonsEnabled: Boolean = true
 ) {
 
     val typeColor = when (timeOff.typeName) {
@@ -34,8 +33,6 @@ fun TimeOffToApproveItem(
         "refuse" -> Color(0xFFF44336)
         else -> Color(0xFFFF9800)
     }
-
-    val formatter = SimpleDateFormat("dd MMM", Locale.getDefault())
 
     Card(
         elevation = CardDefaults.cardElevation(3.dp),
@@ -93,6 +90,7 @@ fun TimeOffToApproveItem(
             Spacer(modifier = Modifier.height(12.dp))
 
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+
                 Button(
                     modifier = Modifier.weight(1f),
                     onClick = { onApprove(timeOff.id) },
@@ -108,6 +106,16 @@ fun TimeOffToApproveItem(
                 ) {
                     Text("Refuser")
                 }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            OutlinedButton(
+                modifier = Modifier.fillMaxWidth(),
+                onClick = { onEdit(timeOff) },
+                enabled = buttonsEnabled
+            ) {
+                Text("Modifier les dates")
             }
         }
     }
