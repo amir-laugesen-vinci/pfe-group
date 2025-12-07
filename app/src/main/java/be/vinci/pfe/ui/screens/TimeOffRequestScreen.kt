@@ -38,7 +38,6 @@ fun TimeOffRequestScreen(
     startDate: Long?,
     endDate: Long?
 ) {
-    // 1. Observation de l'état (Données réelles)
     val uiState by viewModel.uiState.collectAsState()
     val appBackgroundColor = Color(0xFFFDFAF3)
     val initialDate = remember(startDate) {
@@ -57,7 +56,7 @@ fun TimeOffRequestScreen(
             if (endDate != null && endDate > 0) {
                 Instant.ofEpochMilli(endDate).atZone(ZoneId.systemDefault()).toLocalDate()
             } else {
-                initialDate // Si pas de date de fin reçue, on met aujourd'hui
+                initialDate
             }
         } catch (e: Exception) {
             LocalDate.now()
@@ -73,7 +72,6 @@ fun TimeOffRequestScreen(
     var showEndDatePicker by remember { mutableStateOf(false) }
     var expanded by remember { mutableStateOf(false) }
 
-    // Gestion des erreurs locales (ex: solde insuffisant)
     var localError by remember { mutableStateOf<String?>(null) }
 
     Scaffold(

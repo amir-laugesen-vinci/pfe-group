@@ -8,7 +8,6 @@ class ViewModelFactory(private val appContainer: AppContainer) : ViewModelProvid
 
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
-        // Si on demande le ViewModel "TimeOffRequestViewModel"...
         if (modelClass.isAssignableFrom(TimeOffRequestViewModel::class.java)) {
             return TimeOffRequestViewModel(
                 leaveAllocationRepository = appContainer.leaveAllocationRepository,
@@ -16,7 +15,6 @@ class ViewModelFactory(private val appContainer: AppContainer) : ViewModelProvid
                 profileRepository = appContainer.profileRepository
             ) as T
         }
-        // Vous pourrez ajouter d'autres ViewModels ici avec des 'else if' plus tard
 
         throw IllegalArgumentException("Classe ViewModel inconnue : ${modelClass.name}")
     }

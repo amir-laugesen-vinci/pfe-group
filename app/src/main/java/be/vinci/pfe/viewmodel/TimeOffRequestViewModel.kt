@@ -14,7 +14,6 @@ import kotlinx.coroutines.launch
 import org.threeten.bp.LocalDate
 import org.threeten.bp.format.DateTimeFormatter
 
-// L'état de l'écran (UI State)
 data class TimeOffRequestUiState(
     val currentEmployee: EmployeeDto? = null,
     val leaveAllocations: List<LeaveAllocationDto> = emptyList(),
@@ -41,21 +40,19 @@ class TimeOffRequestViewModel(
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true)
             try {
-                // 1. Qui est connecté ?
                 val employee = profileRepository.getCurrentEmployee()
                 if (employee == null) {
                     _uiState.value = _uiState.value.copy(isLoading = false, error = "Aucun employé associé trouvé.")
                     return@launch
                 }
 
-                // 2. À quoi a-t-il droit ?
                 val allocations = leaveAllocationRepository.getAllocationsByEmployee(employee.id)
 
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
                     currentEmployee = employee,
                     leaveAllocations = allocations,
-                    selectedAllocation = allocations.firstOrNull() // Sélectionne le premier par défaut
+                    selectedAllocation = allocations.firstOrNull()
                 )
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(isLoading = false, error = e.message ?: "Erreur inconnue")
@@ -75,7 +72,6 @@ class TimeOffRequestViewModel(
         viewModelScope.launch {
             _uiState.value = currentState.copy(isLoading = true, error = null)
             try {
-                // Formatage pour Odoo (yyyy-MM-dd)
                 val formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
 
                 leaveRepository.createLeave(

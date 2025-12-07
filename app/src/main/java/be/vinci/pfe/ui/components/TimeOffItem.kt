@@ -68,19 +68,15 @@ fun TimeOffItem(timeOff: LeaveDto) {
     }
 }
 
-// --- FONCTION DE CORRECTION ---
-// Lit une String "yyyy-MM-dd" et renvoie une String "dd MMM"
 private fun formatDateString(dateString: String?): String {
     if (dateString.isNullOrEmpty()) return "Date inconnue"
     return try {
-        // 1. On lit le format API (ex: 2023-12-25)
         val inputFormat = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
         val date = inputFormat.parse(dateString)
 
-        // 2. On écrit le format Affichage (ex: 25 Dec)
         val outputFormat = SimpleDateFormat("dd MMM", Locale.getDefault())
         outputFormat.format(date!!)
     } catch (e: Exception) {
-        dateString // Si erreur, on affiche la date brute
+        dateString
     }
 }

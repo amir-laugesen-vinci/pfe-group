@@ -28,12 +28,9 @@ fun HomeScreen(
     navController: NavController,
     viewModel: HomeViewModel
 ) {
-    // 1. Récupération des états depuis le ViewModel
     val allocations by viewModel.allocations.collectAsState()
     val rawTimeOffs by viewModel.timeOffs.collectAsState()
 
-    // 2. Tri sécurisé directement dans la vue (si le ViewModel ne le fait pas déjà)
-    // "remember" permet de ne refaire le tri que si la liste change, pas à chaque recomposition.
     val timeOffList = remember(rawTimeOffs) {
         rawTimeOffs.sortedByDescending { it.dateFrom }
     }
@@ -41,7 +38,6 @@ fun HomeScreen(
     Log.d("mylog", "Liste des congés : ${allocations}")
 
 
-    // Dégradé pour la carte
     val cardGradient = Brush.verticalGradient(
         colors = listOf(
             Color(0xFFC9372E),
@@ -49,13 +45,10 @@ fun HomeScreen(
         )
     )
 
-    // État local pour le Menu
     var expanded by remember { mutableStateOf(false) }
 
-    // État local pour l'allocation sélectionnée
     var selectedAllocation by remember { mutableStateOf(allocations.firstOrNull()) }
 
-    // Mise à jour de l'allocation sélectionnée quand les données arrivent du réseau
     LaunchedEffect(allocations) {
         if (selectedAllocation == null && allocations.isNotEmpty()) {
             selectedAllocation = allocations.first()
@@ -66,7 +59,7 @@ fun HomeScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(Color(0xFFF5F5F5))
-            .verticalScroll(rememberScrollState()) // Rend l'écran défilant
+            .verticalScroll(rememberScrollState())
             .padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(24.dp)
@@ -74,7 +67,6 @@ fun HomeScreen(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // --- SECTION 1 : LA CARTE PRINCIPALE (SOLDE) ---
         Card(
             elevation = CardDefaults.cardElevation(4.dp),
             colors = CardDefaults.cardColors(containerColor = Color.Transparent),

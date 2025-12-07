@@ -21,6 +21,7 @@ import be.vinci.pfe.viewmodel.HomeViewModel
 import be.vinci.pfe.viewmodel.LoginViewModel
 import be.vinci.pfe.viewmodel.LoginViewModelFactory
 import be.vinci.pfe.viewmodel.TimeOffViewModel
+import be.vinci.pfe.viewmodel.HomeViewModelFactory
 
 @SuppressLint("ViewModelConstructorInComposable")
 @Composable
@@ -51,17 +52,14 @@ fun MyNavGraph(navController: NavHostController, appContainer: AppContainer) {
         // HOME
         composable("home") {
             // 1. On instancie la Factory avec les dépendances nécessaires
-            val factory = be.vinci.pfe.viewmodel.HomeViewModelFactory(
+            val factory = HomeViewModelFactory(
                 leaveRepository = appContainer.leaveRepository,
                 authRepository = appContainer.authRepository,
                 profileRepository = appContainer.profileRepository
             )
 
-            // 2. On utilise la fonction 'viewModel()' qui va utiliser la Factory
-            // pour créer (ou récupérer s'il existe déjà) le ViewModel.
-            val homeViewModel: be.vinci.pfe.viewmodel.HomeViewModel = viewModel(factory = factory)
+            val homeViewModel: HomeViewModel = viewModel(factory = factory)
 
-            // 3. On passe l'instance officielle du ViewModel à l'écran
             HomeScreen(
                 paddingValues = PaddingValues(),
                 navController = navController,

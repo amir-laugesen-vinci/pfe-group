@@ -41,17 +41,13 @@ import org.threeten.bp.LocalDate
 fun CustomCalendar(
     modifier: Modifier = Modifier,
     selectedDate: LocalDate? = null,
-    // onDateClick n'est plus vraiment nécessaire pour la navigation,
-    // mais on le garde pour la compatibilité si besoin.
     onDateClick: (LocalDate) -> Unit = {},
-    // C'est ce callback qui fera tout le travail (Simple OU Plage)
     onRangeSelected: (startDate: LocalDate, endDate: LocalDate) -> Unit = { _, _ -> }
 ) {
     var calendarMode by remember { mutableStateOf(CalendarMode.MONTHS) }
     var showCancelButton by remember { mutableStateOf(false) }
     var calendarViewRef by remember { mutableStateOf<MaterialCalendarView?>(null) }
 
-    // Suivi du mois visible pour le décorateur
     var currentVisibleMonth by remember { mutableStateOf(CalendarDay.today()) }
 
     val interactionSource = remember { MutableInteractionSource() }
@@ -109,17 +105,10 @@ fun CustomCalendar(
 
                             // --- GESTION DU TAP SIMPLE (Redirection Immédiate) ---
                             setOnDateChangedListener { widget, date, selected ->
-                                // On ne réagit au clic simple que si on est en mode "SINGLE"
                                 if (widget.selectionMode == MaterialCalendarView.SELECTION_MODE_SINGLE) {
-
-                                    // 1. Fix visuel : Si on clique sur le jour déjà actif, on force la ré-sélection
                                     if (!selected) {
                                         widget.post { widget.setDateSelected(date, true) }
                                     }
-
-                                    // 2. LOGIQUE : Un clic simple = Une plage d'un jour.
-                                    // On déclenche directement la navigation vers le formulaire
-                                    // avec StartDate = EndDate = Date Cliquée.
                                     onRangeSelected(date.date, date.date)
                                 }
                             }
@@ -127,17 +116,14 @@ fun CustomCalendar(
                             // --- GESTION DU LONG PRESS (Activation du mode Plage) ---
                             setOnDateLongClickListener { widget, date ->
                                 if (!date.date.isBefore(LocalDate.now())) {
-                                    // On passe en mode plage
                                     widget.clearSelection()
                                     widget.selectionMode = MaterialCalendarView.SELECTION_MODE_RANGE
                                     widget.setDateSelected(date, true)
 
                                     showCancelButton = true
                                     Toast.makeText(context, "Sélectionnez la date de fin", Toast.LENGTH_SHORT).show()
-                                    true // On consomme l'événement
                                 } else {
                                     Toast.makeText(context, "Impossible de sélectionner une date passée", Toast.LENGTH_SHORT).show()
-                                    true
                                 }
                             }
 
@@ -147,10 +133,8 @@ fun CustomCalendar(
                                     val startDate = dates.first().date
                                     val endDate = dates.last().date
 
-                                    // On envoie la plage complète
                                     onRangeSelected(startDate, endDate)
 
-                                    // On reset l'interface
                                     widget.selectionMode = MaterialCalendarView.SELECTION_MODE_SINGLE
                                     widget.clearSelection()
                                     showCancelButton = false
