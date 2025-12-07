@@ -78,7 +78,7 @@ fun LoginScreen(
     LaunchedEffect(Unit) { contentVisible = true }
     LaunchedEffect(state.isLoggedIn) {
         if (state.isLoggedIn) {
-            navController.navigate("home") {
+            navController.navigate("home/${state.isManager}") {
                 popUpTo("login") { inclusive = true } // enlever l'écran login du back stack
             }
         }

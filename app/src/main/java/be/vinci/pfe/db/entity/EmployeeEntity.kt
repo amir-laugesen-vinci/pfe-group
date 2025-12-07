@@ -19,5 +19,6 @@ data class EmployeeEntity(
     val manager: String?,
     val department: String?,
     val jobId: Int?,
-    val jobTitle: String?
+    val jobTitle: String?,
+    val isManager: Boolean
 )

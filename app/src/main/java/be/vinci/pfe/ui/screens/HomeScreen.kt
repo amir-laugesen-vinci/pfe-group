@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import be.vinci.pfe.viewmodel.HomeViewModel
+import be.vinci.pfe.viewmodel.LoginViewModel
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -28,7 +29,8 @@ import java.util.Locale
 fun HomeScreen(
     paddingValues: PaddingValues,
     navController: NavController,
-    viewModel: HomeViewModel = viewModel()
+    viewModel: HomeViewModel = viewModel(),
+    isManager: Boolean
 ) {
     val allocations by viewModel.allocations.collectAsState()
     val timeOffList by viewModel.timeOffs.collectAsState()

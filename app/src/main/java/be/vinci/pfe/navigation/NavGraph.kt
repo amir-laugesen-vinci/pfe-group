@@ -22,9 +22,9 @@ import be.vinci.pfe.viewmodel.TimeOffViewModel
 fun MyNavGraph(navController: NavHostController, appContainer : AppContainer) {
     val timeOffViewModel: TimeOffViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
     NavHost(navController = navController, startDestination = "login") {
-        composable("home") {
-            print("Hello World")
-            HomeScreen(PaddingValues.Zero, navController = navController)
+        composable("home/{isManager}") { backStackEntry ->
+            val isManager = backStackEntry.arguments?.getString("isManager") == "true"
+            HomeScreen(PaddingValues.Zero, navController = navController, isManager = isManager)
         }
         composable("time-off-req-form/{selectedDate}") { backStackEntry ->
             val selectedDate = backStackEntry.arguments?.getLong("selectedDate")

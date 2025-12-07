@@ -69,7 +69,8 @@ class LoginViewModel(
             // 3) OK -> maj state + navigation
             _state.value = _state.value.copy(
                 isLoading = false,
-                isLoggedIn = true
+                isLoggedIn = true,
+                isManager = employeeDto.isManager
             )
 
 //            _navigation.emit(
