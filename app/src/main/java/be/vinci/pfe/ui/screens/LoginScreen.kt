@@ -302,6 +302,7 @@ fun LoginScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
+            // ---------- Footer ----------
             Text(
                 text = "© 2025 Gestion de Congés. Tous droits réservés.",
                 fontSize = 12.sp,
