@@ -69,7 +69,7 @@ fun TimeOffItem(timeOff: LeaveDto) {
 }
 
 private fun formatDateString(dateString: String?): String {
-    if (dateString.isNullOrEmpty()) return "Date inconnue"
+    if (dateString.isNullOrEmpty()) return "Unknown date"
     return try {
         val inputFormat = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
         val date = inputFormat.parse(dateString)

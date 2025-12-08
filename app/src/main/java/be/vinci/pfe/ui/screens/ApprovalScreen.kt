@@ -53,10 +53,10 @@ fun ApprovalScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Approbation des congés") },
+                title = { Text("Approval of Time Off") },
                 navigationIcon = {
                     IconButton(onClick = { navController.popBackStack() }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Retour")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 }
             )
@@ -73,7 +73,7 @@ fun ApprovalScreen(
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                label = { Text("Rechercher un employé") },
+                label = { Text("Search an employee") },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true
             )
@@ -88,13 +88,13 @@ fun ApprovalScreen(
                         onApprove = { id ->
                             coroutineScope.launch {
                                 val ok = vm.approve(id)
-                                if (!ok) snackbarHostState.showSnackbar("Échec de l’approbation")
+                                if (!ok) snackbarHostState.showSnackbar("Approval Failure")
                             }
                         },
                         onReject = { id ->
                             coroutineScope.launch {
                                 val ok = vm.reject(id)
-                                if (!ok) snackbarHostState.showSnackbar("Échec du refus")
+                                if (!ok) snackbarHostState.showSnackbar("Refusal Failure")
                             }
                         },
                         onEdit = { leave ->
@@ -111,21 +111,21 @@ fun ApprovalScreen(
     if (editingLeave != null) {
         AlertDialog(
             onDismissRequest = { editingLeave = null },
-            title = { Text("Modifier les dates") },
+            title = { Text("Modify the dates") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
 
                     OutlinedTextField(
                         value = newStartDate,
                         onValueChange = { newStartDate = it },
-                        label = { Text("Date début (YYYY-MM-DD)") },
+                        label = { Text("Start date (YYYY-MM-DD)") },
                         modifier = Modifier.fillMaxWidth()
                     )
 
                     OutlinedTextField(
                         value = newEndDate,
                         onValueChange = { newEndDate = it },
-                        label = { Text("Date fin (YYYY-MM-DD)") },
+                        label = { Text("End date (YYYY-MM-DD)") },
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -141,18 +141,18 @@ fun ApprovalScreen(
                             )
 
                             if (!ok) {
-                                snackbarHostState.showSnackbar("Échec de la modification")
+                                snackbarHostState.showSnackbar("modification failure")
                             }
                             editingLeave = null
                         }
                     }
                 ) {
-                    Text("Enregistrer")
+                    Text("Register")
                 }
             },
             dismissButton = {
                 TextButton(onClick = { editingLeave = null }) {
-                    Text("Annuler")
+                    Text("Cancel")
                 }
             }
         )

@@ -16,7 +16,6 @@ import be.vinci.pfe.ui.theme.Pfegroup2Theme
 import com.jakewharton.threetenabp.AndroidThreeTen // <--- IMPORTANT
 
 class MainActivity : ComponentActivity() {
-    // On initialise le conteneur (qui contient tes repositories)
     val appContainer: AppContainer by lazy {
         AppContainer(this)
     }
@@ -24,13 +23,11 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // 1. INITIALISATION OBLIGATOIRE DES DATES
         AndroidThreeTen.init(this)
 
         enableEdgeToEdge()
         setContent {
             Pfegroup2Theme {
-                // On passe le vrai container ici
                 Pfegroup2App(appContainer)
             }
         }
@@ -41,7 +38,6 @@ class MainActivity : ComponentActivity() {
 fun Pfegroup2App(appContainer: AppContainer) {
     val navController = rememberNavController()
     Scaffold(modifier = Modifier.fillMaxSize()) { _ ->
-        // On passe le container à la navigation
         MyNavGraph(navController = navController, appContainer = appContainer)
     }
 }
