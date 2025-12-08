@@ -68,10 +68,10 @@ fun AssignTimeOffScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Assigner un congé") },
+                title = { Text("Assign Time Off") },
                 navigationIcon = {
                     IconButton(onClick = { navController.popBackStack() }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Retour")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 }
             )
@@ -107,7 +107,7 @@ fun AssignTimeOffScreen(
                     value = selectedType?.name ?: "",
                     onValueChange = {},
                     readOnly = true,
-                    label = { Text("Type de congé") },
+                    label = { Text("Time Off type") },
                     trailingIcon = {
                         ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedType)
                     },
@@ -139,7 +139,7 @@ fun AssignTimeOffScreen(
                     value = selectedEmployee?.name ?: "",
                     readOnly = true,
                     onValueChange = {},
-                    label = { Text("Employé") },
+                    label = { Text("Employee") },
                     trailingIcon = {
                         ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedEmployee)
                     },
@@ -168,10 +168,10 @@ fun AssignTimeOffScreen(
                     value = startDate.format(dateFormatter),
                     onValueChange = {},
                     readOnly = true,
-                    label = { Text("Début") },
+                    label = { Text("Start") },
                     trailingIcon = {
                         IconButton(onClick = { showStartDatePicker = true }) {
-                            Icon(Icons.Filled.DateRange, contentDescription = "Sélectionner la date")
+                            Icon(Icons.Filled.DateRange, contentDescription = "Select a date")
                         }
                     },
                     modifier = Modifier.weight(1f)
@@ -181,10 +181,10 @@ fun AssignTimeOffScreen(
                     value = endDate.format(dateFormatter),
                     onValueChange = {},
                     readOnly = true,
-                    label = { Text("Fin") },
+                    label = { Text("End") },
                     trailingIcon = {
                         IconButton(onClick = { showEndDatePicker = true }) {
-                            Icon(Icons.Filled.DateRange, contentDescription = "Sélectionner la date")
+                            Icon(Icons.Filled.DateRange, contentDescription = "Select the date")
                         }
                     },
                     modifier = Modifier.weight(1f)
@@ -195,7 +195,7 @@ fun AssignTimeOffScreen(
             OutlinedTextField(
                 value = description,
                 onValueChange = { description = it },
-                label = { Text("Description / Motif") },
+                label = { Text("Description / Reasons") },
                 modifier = Modifier.fillMaxWidth(),
                 minLines = 3
             )
@@ -213,7 +213,7 @@ fun AssignTimeOffScreen(
                             typeId = selectedType!!.id,
                             startDate = startDate.toString(),
                             endDate = endDate.toString(),
-                            title = if (description.isBlank()) "Congé" else description
+                            title = if (description.isBlank()) "Time Off" else description
                         )
 
                         if (success) {
@@ -223,7 +223,7 @@ fun AssignTimeOffScreen(
                 },
                 modifier = Modifier.fillMaxWidth().height(50.dp)
             ) {
-                Text("Assigner le congé")
+                Text("Assign Time Off")
             }
         }
     }
@@ -243,7 +243,7 @@ fun AssignTimeOffScreen(
                 }) { Text("OK") }
             },
             dismissButton = {
-                TextButton(onClick = { showStartDatePicker = false }) { Text("Annuler") }
+                TextButton(onClick = { showStartDatePicker = false }) { Text("Cancel") }
             }
         ) { DatePicker(startDatePickerState) }
     }
@@ -265,7 +265,7 @@ fun AssignTimeOffScreen(
                 }) { Text("OK") }
             },
             dismissButton = {
-                TextButton(onClick = { showEndDatePicker = false }) { Text("Annuler") }
+                TextButton(onClick = { showEndDatePicker = false }) { Text("Cancel") }
             }
         ) { DatePicker(endPickerState) }
     }

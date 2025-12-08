@@ -69,10 +69,10 @@ fun TimeOffRequestScreen(
         containerColor = appBackgroundColor,
         topBar = {
             TopAppBar(
-                title = { Text("Nouvelle demande") },
+                title = { Text("New Request") },
                 navigationIcon = {
                     IconButton(onClick = { navController.popBackStack() }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Retour")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = appBackgroundColor)
@@ -98,14 +98,14 @@ fun TimeOffRequestScreen(
                     expanded = expanded,
                     onExpandedChange = { expanded = it }
                 ) {
-                    val displayText = uiState.selectedAllocation?.leaveTypeName ?: "Sélectionner un type"
+                    val displayText = uiState.selectedAllocation?.leaveTypeName ?: "Time Off Type"
                     val remainingDays = uiState.selectedAllocation?.numberOfDays ?: 0.0
 
                     OutlinedTextField(
-                        value = "$displayText (Reste: $remainingDays j)",
+                        value = "$displayText (Remains: $remainingDays d)",
                         onValueChange = {},
                         readOnly = true,
-                        label = { Text("Type de congé") },
+                        label = { Text("Time Off Type") },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedContainerColor = Color.White,
@@ -124,7 +124,7 @@ fun TimeOffRequestScreen(
                                 text = {
                                     Column {
                                         allocation.leaveTypeName?.let { Text(text = it, style = MaterialTheme.typography.bodyLarge) }
-                                        Text(text = "Solde: ${allocation.numberOfDays} jours", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                                        Text(text = "Balance: ${allocation.numberOfDays} days", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
                                     }
                                 },
                                 onClick = {
@@ -141,7 +141,7 @@ fun TimeOffRequestScreen(
                     OutlinedTextField(
                         value = startDate.format(dateFormatter),
                         onValueChange = {},
-                        label = { Text("Début") },
+                        label = { Text("Start") },
                         readOnly = true,
                         trailingIcon = {
                             IconButton(onClick = { showStartDatePicker = true }) {
@@ -158,7 +158,7 @@ fun TimeOffRequestScreen(
                     OutlinedTextField(
                         value = endDate.format(dateFormatter),
                         onValueChange = {},
-                        label = { Text("Fin") },
+                        label = { Text("End") },
                         readOnly = true,
                         trailingIcon = {
                             IconButton(onClick = { showEndDatePicker = true }) {
@@ -177,7 +177,7 @@ fun TimeOffRequestScreen(
                 OutlinedTextField(
                     value = description,
                     onValueChange = { description = it },
-                    label = { Text("Motif (facultatif)") },
+                    label = { Text("Reason (optional)") },
                     modifier = Modifier.fillMaxWidth(),
                     minLines = 3,
                     colors = OutlinedTextFieldDefaults.colors(
@@ -209,25 +209,24 @@ fun TimeOffRequestScreen(
                     onClick = {
                         val allocation = uiState.selectedAllocation
                         if (allocation != null) {
-                            // Calcul simple de la durée (Jours ouvrés non pris en compte ici, approximation)
                             val daysRequested = ChronoUnit.DAYS.between(startDate, endDate) + 1
                             val limit = allocation.numberOfDays ?: 0.0
                             if (daysRequested > limit) {
-                                localError = "Solde insuffisant ! Vous demandez $daysRequested jours mais il ne vous en reste que ${allocation.numberOfDays}."
+                                localError = "Insufficient balance ! You are asking $daysRequested days but you only have ${allocation.numberOfDays}."
                             } else {
                                 localError = null
                                 viewModel.submitRequest(startDate, endDate, description)
-                                navController.popBackStack() // Retour après envoi
+                                navController.popBackStack()
                             }
                         } else {
-                            localError = "Veuillez sélectionner un type de congé."
+                            localError = "PLease select a time off type."
                         }
                     },
                     enabled = uiState.selectedAllocation != null,
                     modifier = Modifier.fillMaxWidth().height(50.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFC9372E))
                 ) {
-                    Text("Envoyer la demande")
+                    Text("Send request")
                 }
             }
         }

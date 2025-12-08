@@ -157,7 +157,7 @@ fun CustomCalendar(
                                 if (clickedLeave != null) {
                                     onLeaveClick(clickedLeave)
                                 } else {
-                                    Toast.makeText(view.context, "Ce jour est un congé", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(view.context, "This day is a Time Off", Toast.LENGTH_SHORT).show()
                                 }
                                 return@setOnDateChangedListener
                             }
@@ -171,7 +171,7 @@ fun CustomCalendar(
                         // 2. Clic Long
                         view.setOnDateLongClickListener { widget, date ->
                             if (date.date.isBefore(LocalDate.now())) {
-                                Toast.makeText(view.context, "Impossible de sélectionner le passé", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(view.context, "Unable to select the past", Toast.LENGTH_SHORT).show()
                                 return@setOnDateLongClickListener
                             }
                             if (allBlockedDays.contains(date)) {
@@ -186,7 +186,7 @@ fun CustomCalendar(
                             widget.selectionMode = MaterialCalendarView.SELECTION_MODE_RANGE
                             widget.setDateSelected(date, true)
                             showCancelButton = true
-                            Toast.makeText(view.context, "Sélectionnez la date de fin", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(view.context, "Select the end date", Toast.LENGTH_SHORT).show()
                         }
 
                         // 3. Fin de sélection plage
@@ -195,7 +195,7 @@ fun CustomCalendar(
                                 val hasBlockedDays = dates.any { allBlockedDays.contains(it) }
                                 if (hasBlockedDays) {
                                     widget.clearSelection()
-                                    Toast.makeText(view.context, "La sélection inclut des jours indisponibles", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(view.context, "The selection include unavailable days", Toast.LENGTH_SHORT).show()
                                 } else {
                                     onRangeSelected(dates.first().date, dates.last().date)
                                     widget.selectionMode = MaterialCalendarView.SELECTION_MODE_SINGLE
@@ -214,7 +214,7 @@ fun CustomCalendar(
                     onClick = { calendarMode = if (calendarMode == CalendarMode.WEEKS) CalendarMode.MONTHS else CalendarMode.WEEKS },
                     modifier = Modifier.align(Alignment.TopEnd).padding(top = 4.dp, end = 56.dp)
                 ) {
-                    Icon(if (calendarMode == CalendarMode.MONTHS) Icons.Default.DateRange else Icons.Default.CalendarMonth, "Vue", tint = Color.Gray)
+                    Icon(if (calendarMode == CalendarMode.MONTHS) Icons.Default.DateRange else Icons.Default.CalendarMonth, "View", tint = Color.Gray)
                 }
             }
 
@@ -230,7 +230,7 @@ fun CustomCalendar(
                                 showCancelButton = false
                             }
                     ) {
-                        Icon(Icons.Default.Close, "Annuler", tint = Color.White)
+                        Icon(Icons.Default.Close, "Cancel", tint = Color.White)
                     }
                 }
             }

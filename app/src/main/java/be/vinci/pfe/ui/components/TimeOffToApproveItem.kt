@@ -98,7 +98,7 @@ fun TimeOffToApproveItem(
                     onClick = { onApprove(timeOff.id) },
                     enabled = buttonsEnabled
                 ) {
-                    Text("Approuver")
+                    Text("Approve")
                 }
 
                 OutlinedButton(
@@ -106,7 +106,7 @@ fun TimeOffToApproveItem(
                     onClick = { onReject(timeOff.id) },
                     enabled = buttonsEnabled
                 ) {
-                    Text("Refuser")
+                    Text("Refuse")
                 }
             }
 
@@ -117,7 +117,7 @@ fun TimeOffToApproveItem(
                 onClick = { onEdit(timeOff) },
                 enabled = buttonsEnabled
             ) {
-                Text("Modifier les dates")
+                Text("Modify the dates")
             }
         }
     }

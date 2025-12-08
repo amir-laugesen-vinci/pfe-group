@@ -115,14 +115,14 @@ fun LoginScreen(
                 )
 
                 Text(
-                    text = "Gestion de Congés",
+                    text = "Leave Management",
                     fontSize = 22.sp,
                     color = Color.White,
                     textAlign = TextAlign.Center
                 )
 
                 Text(
-                    text = "Connectez-vous à votre compte",
+                    text = "Sign in to your account",
                     fontSize = 14.sp,
                     color = Color.White.copy(alpha = 0.9f),
                     textAlign = TextAlign.Center
@@ -171,7 +171,7 @@ fun LoginScreen(
                                     .height(56.dp),
                                 placeholder = {
                                     Text(
-                                        "votre.email@entreprise.com",
+                                        "your.email@entreprise.com",
                                         fontSize = 14.sp,
                                         color = TextLight
                                     )
@@ -201,7 +201,7 @@ fun LoginScreen(
                         // ------------------- Mot de passe -------------------
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
-                                text = "Mot de passe",
+                                text = "Password",
                                 fontSize = 16.sp,
                                 color = TextDark
                             )
@@ -229,7 +229,7 @@ fun LoginScreen(
                                 trailingIcon = {
                                     Icon(
                                         imageVector = if (passwordVisible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
-                                        contentDescription = "Afficher / masquer mot de passe",
+                                        contentDescription = "Show / hide password",
                                         tint = TextLight,
                                         modifier = Modifier.clickable {
                                             passwordVisible = !passwordVisible
@@ -290,10 +290,10 @@ fun LoginScreen(
                                         strokeWidth = 2.dp,
                                         color = Color.White
                                     )
-                                    Text("Connexion...", fontSize = 16.sp)
+                                    Text("Connecting...", fontSize = 16.sp)
                                 }
                             } else {
-                                Text("Se connecter", fontSize = 16.sp)
+                                Text("Sign in", fontSize = 16.sp)
                             }
                         }
                     }
@@ -304,7 +304,7 @@ fun LoginScreen(
 
             // ---------- Footer ----------
             Text(
-                text = "© 2025 Gestion de Congés. Tous droits réservés.",
+                text = "© 2025 Leave Management. All rights reserved.",
                 fontSize = 12.sp,
                 color = Color.White.copy(alpha = 0.9f),
                 textAlign = TextAlign.Center,
