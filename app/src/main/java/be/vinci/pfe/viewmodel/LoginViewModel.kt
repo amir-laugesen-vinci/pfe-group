@@ -1,20 +1,39 @@
 package be.vinci.pfe.viewmodel
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import be.vinci.pfe.model.states.LoginState
+import be.vinci.pfe.network.NetworkMonitor
+import be.vinci.pfe.network.NetworkStatus
 import be.vinci.pfe.repository.AuthRepository
 import be.vinci.pfe.repository.ProfileRepository
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 class LoginViewModel(
     private val authRepository: AuthRepository,
-    private val profileRepository: ProfileRepository
+    private val profileRepository: ProfileRepository,
+    private val networkMonitor: NetworkMonitor
 ) : ViewModel() {
+
+    // Check if connected to the internet
+    val isOnline: StateFlow<Boolean> =
+        networkMonitor.networkStatus
+            .map { it == NetworkStatus.AVAILABLE }
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.Eagerly,
+                initialValue = false
+            )
 
     private val _state = MutableStateFlow(LoginState())
     val state: StateFlow<LoginState> = _state
@@ -22,6 +41,17 @@ class LoginViewModel(
     // Événements one-shot (navigation -> Home)
     sealed class LoginNavigation {
         data class ToHome(val employeeId: Int) : LoginNavigation()
+    }
+
+    init {
+        viewModelScope.launch {
+            isOnline.collect{ online ->
+                _state.update { it.copy(isOnline = online) }
+            }
+        }
+        if (authRepository.getCurrentSession() != null) {
+            _state.value = _state.value.copy(hasActiveSession = true, isManager = profileRepository.getIsManager())
+        }
     }
 
     private val _navigation = MutableSharedFlow<LoginNavigation>()

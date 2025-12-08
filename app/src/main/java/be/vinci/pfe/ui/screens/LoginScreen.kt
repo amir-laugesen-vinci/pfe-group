@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -53,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
 import be.vinci.pfe.model.states.LoginState
+import be.vinci.pfe.ui.components.NoInternetAndNoUserCard
 
 // Palette locale (tu peux les migrer dans le thème plus tard)
 private val PrimaryRed = Color(0xFFC9372E)
@@ -70,6 +72,9 @@ fun LoginScreen(
     onLoginClicked: () -> Unit,
     navController: NavHostController
 ) {
+    LaunchedEffect(state.hasActiveSession) {
+        if (state.hasActiveSession) navController.navigate("home/${state.isManager}")
+    }
     // Juste pour l’affichage (toggle oeil), pas dans le state global
     var passwordVisible by remember { mutableStateOf(false) }
 
@@ -79,7 +84,7 @@ fun LoginScreen(
     LaunchedEffect(state.isLoggedIn) {
         if (state.isLoggedIn) {
             navController.navigate("home/${state.isManager}") {
-                popUpTo("login") { inclusive = true } // enlever l'écran login du back stack
+                popUpTo("login") { inclusive = true }
             }
         }
     }
@@ -156,6 +161,15 @@ fun LoginScreen(
             }
 
             Spacer(modifier = Modifier.height(24.dp))
+
+            // Si user n'a pas internet et n'a pas de user dans les prefs
+            if(!state.hasActiveSession && !state.isOnline) {
+                NoInternetAndNoUserCard()
+                Box(
+                    modifier = Modifier.fillMaxHeight(0.6f)
+                )
+                return
+            }
 
             // ---------- CARTE FORMULAIRE ----------
             AnimatedVisibility(

@@ -20,7 +20,8 @@ import be.vinci.pfe.viewmodel.TimeOffViewModel
 
 @Composable
 fun MyNavGraph(navController: NavHostController, appContainer : AppContainer) {
-    val timeOffViewModel: TimeOffViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
+    val timeOffViewModel: TimeOffViewModel = androidx.lifecycle.viewmodel.compose.
+    viewModel()
     NavHost(navController = navController, startDestination = "login") {
         composable("home/{isManager}") { backStackEntry ->
             val isManager = backStackEntry.arguments?.getString("isManager") == "true"
@@ -34,7 +35,8 @@ fun MyNavGraph(navController: NavHostController, appContainer : AppContainer) {
             val viewModel : LoginViewModel = viewModel(
                 factory = LoginViewModelFactory(
                     appContainer.authRepository,
-                    appContainer.profileRepository
+                    appContainer.profileRepository,
+                    appContainer.networkMonitor
                 )
             )
             val state by viewModel.state.collectAsStateWithLifecycle()

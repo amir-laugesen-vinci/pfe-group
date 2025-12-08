@@ -10,12 +10,14 @@ import be.vinci.pfe.service.api.ProfileApiService
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import be.vinci.pfe.repository.AuthRepository
+import be.vinci.pfe.service.local.SecureStorageService
 
 class ProfileRepository(
     private val userDao: UserDao,
     private val employeeDao: EmployeeDao,
     private val profileApiService: ProfileApiService,
-    private val authRepository: AuthRepository
+    private val authRepository: AuthRepository,
+    private val secureStorageService: SecureStorageService
 ) {
     suspend fun getAllEmployees(): List<EmployeeDto> {
         val session = authRepository.getCurrentSession()
@@ -45,6 +47,9 @@ class ProfileRepository(
         userDao.insertOrUpdate(userDto.toEntity())
         employeeDao.insertOrUpdate(employee.toEntity())
 
+        // Save isManager in sharedPrefs
+        secureStorageService.saveIsManager(employee.isManager)
+
         // 3. Retourner l'employé courant
         return employee
     }
@@ -52,6 +57,10 @@ class ProfileRepository(
     suspend fun getEmployeeById(id: Int): EmployeeDto? {
         val entity = employeeDao.getById(id) ?: return null
         return entity.toDto()
+    }
+
+    fun getIsManager(): Boolean {
+        return secureStorageService.getIsManager()
     }
 
     fun observeEmployeeById(id: Int): Flow<EmployeeDto?> {
