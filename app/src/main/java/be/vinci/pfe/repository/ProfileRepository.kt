@@ -1,5 +1,6 @@
 package be.vinci.pfe.repository
 
+import be.vinci.pfe.db.EmployeeEntity
 import be.vinci.pfe.db.dao.EmployeeDao
 import be.vinci.pfe.db.dao.UserDao
 import be.vinci.pfe.model.dto.EmployeeDto
@@ -82,6 +83,11 @@ class ProfileRepository(
 
     fun observeEmployeeById(id: Int): Flow<EmployeeDto?> {
         return employeeDao.observeById(id).map { it?.toDto() }
+    }
+
+    fun getUserEmployee(): EmployeeEntity? {
+        val userId = authRepository.getCurrentSession()?.uid
+        return employeeDao.getByUserId(userId?: -1)
     }
 
 

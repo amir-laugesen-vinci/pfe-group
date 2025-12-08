@@ -1,11 +1,15 @@
 package be.vinci.pfe.repository
 
 import be.vinci.pfe.model.dto.LeaveDto
+import be.vinci.pfe.model.dto.SubordinateDto
+import be.vinci.pfe.service.api.EmployeeApiService
 import be.vinci.pfe.service.api.LeaveApiService
 
 class LeaveRepository(
     private val leaveApiService: LeaveApiService,
-    private val authRepository: AuthRepository
+    private val authRepository: AuthRepository,
+    private val employeeApiService: EmployeeApiService,
+    private val profileRepository: ProfileRepository
 ) {
 
     /**
@@ -71,6 +75,25 @@ class LeaveRepository(
             name = name,
             department = department
         )
+    }
+
+    /**
+     *  Récupère les membres de l'équipe (Subordonnés).
+     */
+    suspend fun getSubordinates(): List<SubordinateDto>? {
+        val session = authRepository.getCurrentSession()
+        val password = authRepository.getStoredPassword()
+        // TODO For Kevish, add if offline, get from local db
+        val myEmployee = profileRepository.getUserEmployee()
+        if (myEmployee == null){
+            // TODO for Gabriel => Handle error
+        }
+        if (session != null && password != null) {
+            return employeeApiService.fetchMySubordinates(myEmployee?.userId, uid = session.uid, password = password)
+        } else {
+            // TODO for Gabriel => Handle error
+            return null
+        }
     }
 
 

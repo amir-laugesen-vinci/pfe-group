@@ -21,4 +21,7 @@ interface EmployeeDao {
 
     @Query("SELECT * FROM employee WHERE id = :id LIMIT 1")
     fun observeById(id: Int): Flow<EmployeeEntity?>
+
+    @Query("SELECT * FROM employee WHERE userId = :userId LIMIT 1")
+    fun getByUserId(userId: Int): EmployeeEntity?
 }

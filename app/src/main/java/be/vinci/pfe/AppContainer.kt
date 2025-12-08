@@ -8,6 +8,7 @@ import be.vinci.pfe.repository.LeaveRepository
 import be.vinci.pfe.repository.LeaveTypeRepository
 import be.vinci.pfe.repository.ProfileRepository
 import be.vinci.pfe.service.api.AuthApiService
+import be.vinci.pfe.service.api.EmployeeApiService
 import be.vinci.pfe.service.api.LeaveAllocationApiService
 import be.vinci.pfe.service.api.LeaveApiService
 import be.vinci.pfe.service.api.LeaveTypeApiService
@@ -26,6 +27,7 @@ class AppContainer(context: Context) {
     private val leaveApiService = LeaveApiService(odooClient)
     private val leaveTypeApiService = LeaveTypeApiService(odooClient)
     private val leaveAllocationApiService = LeaveAllocationApiService(odooClient)
+    private val employeeApiService = EmployeeApiService(odooClient)
 
 
 
@@ -46,7 +48,9 @@ class AppContainer(context: Context) {
     )
     val leaveRepository = LeaveRepository(
         leaveApiService = leaveApiService,
-        authRepository = authRepository
+        authRepository = authRepository,
+        employeeApiService = employeeApiService,
+        profileRepository = profileRepository,
     )
     val leaveTypeRepository = LeaveTypeRepository(
         leaveTypeApiService = leaveTypeApiService,
