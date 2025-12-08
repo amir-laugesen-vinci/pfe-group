@@ -1,5 +1,6 @@
 package be.vinci.pfe
 
+import android.annotation.SuppressLint
 import be.vinci.pfe.AppContainer
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -35,7 +36,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
-
+@SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
 @Composable
 fun Pfegroup2App(appContainer: AppContainer) {
     val navController = rememberNavController()

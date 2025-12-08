@@ -25,32 +25,26 @@ import be.vinci.pfe.viewmodel.TimeOffViewModel
 import be.vinci.pfe.viewmodel.HomeViewModelFactory
 import be.vinci.pfe.viewmodel.TimeOffRequestViewModel
 import be.vinci.pfe.viewmodel.TimeOffRequestViewModelFactory
+import be.vinci.pfe.viewmodel.TimeOffViewModelFactory
 
 @SuppressLint("ViewModelConstructorInComposable")
 @Composable
-fun MyNavGraph(navController: NavHostController, appContainer: AppContainer) {
-    val timeOffViewModel: TimeOffViewModel = viewModel()
+fun MyNavGraph(
+    navController: NavHostController,
+    appContainer: AppContainer
+) {
+    val timeOffViewModel: TimeOffViewModel = viewModel(
+        factory = TimeOffViewModelFactory(
+            appContainer.leaveRepository,
+            appContainer.profileRepository,
+            appContainer.leaveTypeRepository
+        )
+    )
 
-    NavHost(navController = navController, startDestination = "login") {
-
-        // LOGIN
-        composable("login") {
-            val viewModel: LoginViewModel = viewModel(
-                factory = LoginViewModelFactory(
-                    appContainer.authRepository,
-                    appContainer.profileRepository
-                )
-            )
-            val state by viewModel.state.collectAsStateWithLifecycle()
-            LoginScreen(
-                state = state,
-                onEmailChanged = viewModel::onEmailChanged,
-                onPasswordChanged = viewModel::onPasswordChanged,
-                onLoginClicked = viewModel::onLoginClicked,
-                navController = navController
-            )
-        }
-
+    NavHost(
+        navController = navController,
+        startDestination = "login"
+    ) {
         // HOME
         composable("home") {
             // 1. On instancie la Factory avec les dépendances nécessaires
@@ -68,7 +62,6 @@ fun MyNavGraph(navController: NavHostController, appContainer: AppContainer) {
                 viewModel = homeViewModel
             )
         }
-
         // FORMULAIRE DEMANDE (Route avec arguments)
         composable(
             route = "time-off-req-form/{startDate}/{endDate}",
@@ -88,13 +81,33 @@ fun MyNavGraph(navController: NavHostController, appContainer: AppContainer) {
             val timeOffRequestViewModel: TimeOffRequestViewModel = viewModel(factory = factory)
             TimeOffRequestScreen(navController = navController, viewModel = timeOffRequestViewModel, startDate = startDate, endDate = endDate)
         }
-
-        // AUTRES ÉCRANS
+        composable ("login") {
+            val viewModel : LoginViewModel = viewModel(
+                factory = LoginViewModelFactory(
+                    appContainer.authRepository,
+                    appContainer.profileRepository
+                )
+            )
+            val state by viewModel.state.collectAsStateWithLifecycle()
+            LoginScreen(
+                state = state,
+                onEmailChanged = viewModel::onEmailChanged,
+                onPasswordChanged = viewModel::onPasswordChanged,
+                onLoginClicked = viewModel::onLoginClicked,
+                navController = navController
+            )
+        }
         composable("approval") {
-            ApprovalScreen(navController = navController, vm = timeOffViewModel)
+            ApprovalScreen(
+                navController = navController,
+                vm = timeOffViewModel
+            )
         }
         composable("assign-time-off") {
-            AssignTimeOffScreen(navController = navController, timeOffViewModel = timeOffViewModel)
+            AssignTimeOffScreen(
+                navController = navController,
+                timeOffViewModel = timeOffViewModel
+            )
         }
     }
 }

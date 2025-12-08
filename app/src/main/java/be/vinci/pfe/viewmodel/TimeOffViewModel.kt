@@ -1,63 +1,137 @@
 package be.vinci.pfe.viewmodel
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import be.vinci.pfe.model.dto.EmployeeDto
 import be.vinci.pfe.model.dto.LeaveDto
+import be.vinci.pfe.model.dto.LeaveTypeDto
+import be.vinci.pfe.repository.LeaveRepository
+import be.vinci.pfe.repository.LeaveTypeRepository
+import be.vinci.pfe.repository.ProfileRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
-import java.util.Date
+import kotlinx.coroutines.launch
 
-class TimeOffViewModel : ViewModel() {
+class TimeOffViewModel(
+    private val leaveRepository: LeaveRepository,
+    private val profileRepository: ProfileRepository,
+    private val leaveTypeRepository: LeaveTypeRepository
+) : ViewModel() {
 
     private val _timeOffs = MutableStateFlow<List<LeaveDto>>(emptyList())
-    val timeOffs: StateFlow<List<LeaveDto>> = _timeOffs.asStateFlow()
+    val timeOffs: StateFlow<List<LeaveDto>> = _timeOffs
 
-    fun approveRequest(id: Int) {
-        _timeOffs.update { currentList ->
-            currentList.map { leave ->
-                if (leave.id == id) leave.copy(state = "APPROVED") else leave
-            }
+    private val _employees = MutableStateFlow<List<EmployeeDto>>(emptyList())
+    val employees: StateFlow<List<EmployeeDto>> = _employees
+
+    private val _leaveTypes = MutableStateFlow<List<LeaveTypeDto>>(emptyList())
+    val leaveTypes: StateFlow<List<LeaveTypeDto>> = _leaveTypes
+
+    private val _loading = MutableStateFlow(false)
+    val loading: StateFlow<Boolean> = _loading
+
+    private val _error = MutableStateFlow<String?>(null)
+    val error: StateFlow<String?> = _error
+
+    init {
+        viewModelScope.launch {
+            loadAllData()
         }
     }
 
-    fun rejectRequest(id: Int) {
-        _timeOffs.update { currentList ->
-            currentList.map { leave ->
-                if (leave.id == id) leave.copy(state = "REFUSED") else leave
-            }
+    fun clearError() {
+        _error.value = null
+    }
+
+    suspend fun loadAllData() {
+        try {
+            _loading.value = true
+
+            val employeesResult = profileRepository.getAllEmployees()
+            val typesResult = leaveTypeRepository.getAllLeaveTypes()
+            val timeOffsResult = leaveRepository.getAllLeaves()
+
+            _employees.value = employeesResult
+            _leaveTypes.value = typesResult
+            _timeOffs.value = timeOffsResult.sortedByDescending { it.id }
+
+        } catch (e: Exception) {
+            _error.value = e.message ?: "Erreur inconnue"
+        } finally {
+            _loading.value = false
         }
     }
 
-    // --- BLOC CORRIGÉ ---
-    // Les paramètres ont été renommés pour être plus clairs
-    fun assignTimeOff(
-        typeName: String,
-        dateFrom: Date,
-        dateTo: Date,
-        employeeName: String,
-        description: String,
-        numberOfDays: String
-    ) {
-        _timeOffs.update { currentList ->
-            // On cherche l'ID le plus haut pour en créer un nouveau
-            val newId = (currentList.maxOfOrNull { it.id } ?: 0) + 1
+    suspend fun approve(timeOffId: Int): Boolean {
+        return try {
+            _loading.value = true
+            leaveRepository.approveLeave(timeOffId)
+            loadAllData()
+            true
+        } catch (e: Exception) {
+            _error.value = e.message ?: "Erreur inconnue"
+            false
+        } finally {
+            _loading.value = false
+        }
+    }
 
-            // On instancie LeaveDto en utilisant les bons noms de champs
-            val newTimeOff = LeaveDto(
-                id = newId,
-                employeeId = null, // Pas d'ID employé pour un nouvel ajout local
-                employeeName = employeeName,
-                typeId = null, // Pas d'ID de type
-                typeName = typeName,
-                state = "PENDING", // Une nouvelle demande est toujours en attente
-                dateFrom = dateFrom.toString(), // Convertir LocalDate en String
-                dateTo = dateTo.toString(),   // Convertir LocalDate en String
-                numberOfDays = numberOfDays.toDouble(),
-                name = description,
-                department = null // Pas de département connu a priori
+    suspend fun reject(timeOffId: Int): Boolean {
+        return try {
+            _loading.value = true
+            leaveRepository.refuseLeave(timeOffId)
+            loadAllData()
+            true
+        } catch (e: Exception) {
+            _error.value = e.message ?: "Erreur inconnue"
+            false
+        } finally {
+            _loading.value = false
+        }
+    }
+
+    suspend fun assign(
+        employeeId: Int,
+        typeId: Int,
+        startDate: String,
+        endDate: String,
+        title: String
+    ): Boolean {
+        return try {
+            _loading.value = true
+            leaveRepository.createLeave(employeeId, typeId, startDate, endDate, title)
+            loadAllData()
+            true
+        } catch (e: Exception) {
+            _error.value = e.message ?: "Erreur inconnue"
+            false
+        } finally {
+            _loading.value = false
+        }
+    }
+
+    suspend fun updateDates(
+        leaveId: Int,
+        newStart: String,
+        newEnd: String
+    ): Boolean {
+        return try {
+            _loading.value = true
+
+            leaveRepository.updateLeave(
+                leaveId = leaveId,
+                dateFrom = newStart,
+                dateTo = newEnd
             )
-            currentList + newTimeOff
+
+            loadAllData()
+            true
+
+        } catch (e: Exception) {
+            _error.value = e.message ?: "Erreur inconnue"
+            false
+        } finally {
+            _loading.value = false
         }
     }
 }
