@@ -1,3 +1,4 @@
+package be.vinci.pfe
 
 import android.content.Context
 import be.vinci.pfe.db.config.DatabaseConfig

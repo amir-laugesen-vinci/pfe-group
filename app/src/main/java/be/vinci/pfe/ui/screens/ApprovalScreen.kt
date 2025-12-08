@@ -10,8 +10,13 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
+import be.vinci.pfe.model.dto.LeaveDto
 import be.vinci.pfe.ui.components.TimeOffToApproveItem
 import be.vinci.pfe.viewmodel.TimeOffViewModel
+import kotlinx.coroutines.launch
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import java.text.SimpleDateFormat
+import java.util.*
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -19,19 +24,44 @@ fun ApprovalScreen(
     navController: NavController,
     vm: TimeOffViewModel
 ) {
-    val requests = vm.timeOffs
+    val requests by vm.timeOffs.collectAsStateWithLifecycle()
+    val loading by vm.loading.collectAsStateWithLifecycle()
+    val error by vm.error.collectAsStateWithLifecycle()
+
+    val coroutineScope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    var editingLeave by remember { mutableStateOf<LeaveDto?>(null) }
+    var newStartDate by remember { mutableStateOf("") }
+    var newEndDate by remember { mutableStateOf("") }
+
+    var searchQuery by remember { mutableStateOf("") }
+    val filteredRequests = remember(requests, searchQuery) {
+        if (searchQuery.isBlank()) requests
+        else requests.filter {
+            it.employeeName?.contains(searchQuery, ignoreCase = true) == true
+        }
+    }
+
+    LaunchedEffect(error) {
+        error?.let { msg ->
+            snackbarHostState.showSnackbar(msg, withDismissAction = true)
+            vm.clearError()
+        }
+    }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Approbation des congés") },
+                title = { Text("Approval of Time Off") },
                 navigationIcon = {
                     IconButton(onClick = { navController.popBackStack() }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Retour")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 }
             )
-        }
+        },
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) }
     ) { paddingValues ->
 
         Column(
@@ -39,15 +69,92 @@ fun ApprovalScreen(
                 .padding(paddingValues)
                 .padding(16.dp)
         ) {
+
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                label = { Text("Search an employee") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
             LazyColumn {
-                items(requests) { req ->
+                items(filteredRequests) { req ->
                     TimeOffToApproveItem(
                         timeOff = req,
-                        onApprove = { vm.approveRequest(it) },
-                        onReject = { vm.rejectRequest(it) }
+                        buttonsEnabled = !loading,
+                        onApprove = { id ->
+                            coroutineScope.launch {
+                                val ok = vm.approve(id)
+                                if (!ok) snackbarHostState.showSnackbar("Approval Failure")
+                            }
+                        },
+                        onReject = { id ->
+                            coroutineScope.launch {
+                                val ok = vm.reject(id)
+                                if (!ok) snackbarHostState.showSnackbar("Refusal Failure")
+                            }
+                        },
+                        onEdit = { leave ->
+                            editingLeave = leave
+                            newStartDate = leave.dateFrom ?: ""
+                            newEndDate = leave.dateTo ?: ""
+                        }
                     )
                 }
             }
         }
+    }
+
+    if (editingLeave != null) {
+        AlertDialog(
+            onDismissRequest = { editingLeave = null },
+            title = { Text("Modify the dates") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+
+                    OutlinedTextField(
+                        value = newStartDate,
+                        onValueChange = { newStartDate = it },
+                        label = { Text("Start date (YYYY-MM-DD)") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    OutlinedTextField(
+                        value = newEndDate,
+                        onValueChange = { newEndDate = it },
+                        label = { Text("End date (YYYY-MM-DD)") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        coroutineScope.launch {
+                            val ok = vm.updateDates(
+                                leaveId = editingLeave!!.id,
+                                newStart = newStartDate,
+                                newEnd = newEndDate
+                            )
+
+                            if (!ok) {
+                                snackbarHostState.showSnackbar("modification failure")
+                            }
+                            editingLeave = null
+                        }
+                    }
+                ) {
+                    Text("Register")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { editingLeave = null }) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 }

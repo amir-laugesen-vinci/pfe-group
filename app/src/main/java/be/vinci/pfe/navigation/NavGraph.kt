@@ -2,34 +2,85 @@ package be.vinci.pfe.navigation
 
 import AppContainer
 import TimeOffRequestScreen
+import be.vinci.pfe.ui.screens.TimeOffRequestScreen
+import android.annotation.SuppressLint
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.navArgument
 import be.vinci.pfe.ui.screens.ApprovalScreen
 import be.vinci.pfe.ui.screens.AssignTimeOffScreen
 import be.vinci.pfe.ui.screens.HomeScreen
 import be.vinci.pfe.ui.screens.LoginScreen
+import be.vinci.pfe.ui.screens.TimeOffRequestScreen
+import be.vinci.pfe.viewmodel.HomeViewModel
 import be.vinci.pfe.viewmodel.LoginViewModel
 import be.vinci.pfe.viewmodel.LoginViewModelFactory
 import be.vinci.pfe.viewmodel.TimeOffViewModel
+import be.vinci.pfe.viewmodel.HomeViewModelFactory
+import be.vinci.pfe.viewmodel.TimeOffRequestViewModel
+import be.vinci.pfe.viewmodel.TimeOffRequestViewModelFactory
+import be.vinci.pfe.viewmodel.TimeOffViewModelFactory
 
+@SuppressLint("ViewModelConstructorInComposable")
 @Composable
-fun MyNavGraph(navController: NavHostController, appContainer : AppContainer) {
-    val timeOffViewModel: TimeOffViewModel = androidx.lifecycle.viewmodel.compose.
-    viewModel()
-    NavHost(navController = navController, startDestination = "login") {
-        composable("home/{isManager}") { backStackEntry ->
-            val isManager = backStackEntry.arguments?.getString("isManager") == "true"
-            HomeScreen(PaddingValues.Zero, navController = navController, isManager = isManager)
+fun MyNavGraph(
+    navController: NavHostController,
+    appContainer : AppContainer
+) {
+    val timeOffViewModel: TimeOffViewModel = viewModel(
+        factory = TimeOffViewModelFactory(
+            appContainer.leaveRepository,
+            appContainer.profileRepository,
+            appContainer.leaveTypeRepository
+        )
+    )
+
+    NavHost(
+        navController = navController,
+        startDestination = "login"
+    ) {
+        // HOME
+        composable("home") {
+            // 1. On instancie la Factory avec les dépendances nécessaires
+            val factory = HomeViewModelFactory(
+                leaveRepository = appContainer.leaveRepository,
+                authRepository = appContainer.authRepository,
+                profileRepository = appContainer.profileRepository
+            )
+
+            val homeViewModel: HomeViewModel = viewModel(factory = factory)
+
+            HomeScreen(
+                paddingValues = PaddingValues(),
+                navController = navController,
+                viewModel = homeViewModel
+            )
         }
-        composable("time-off-req-form/{selectedDate}") { backStackEntry ->
-            val selectedDate = backStackEntry.arguments?.getLong("selectedDate")
-            TimeOffRequestScreen(navController = navController, dateMillis = selectedDate)
+        // FORMULAIRE DEMANDE (Route avec arguments)
+        composable(
+            route = "time-off-req-form/{startDate}/{endDate}",
+            arguments = listOf(
+                navArgument("startDate") { type = NavType.LongType },
+                navArgument("endDate") { type = NavType.LongType }
+            )
+        ) { backStackEntry ->
+            val startDate = backStackEntry.arguments?.getLong("startDate")
+            val endDate = backStackEntry.arguments?.getLong("endDate")
+            val factory = TimeOffRequestViewModelFactory(
+                leaveRepository = appContainer.leaveRepository,
+                leaveAllocationRepository = appContainer.leaveAllocationRepository,
+                profileRepository = appContainer.profileRepository
+            )
+
+            val timeOffRequestViewModel: TimeOffRequestViewModel = viewModel(factory = factory)
+            TimeOffRequestScreen(navController = navController, viewModel = timeOffRequestViewModel, startDate = startDate, endDate = endDate)
         }
         composable ("login") {
             val viewModel : LoginViewModel = viewModel(

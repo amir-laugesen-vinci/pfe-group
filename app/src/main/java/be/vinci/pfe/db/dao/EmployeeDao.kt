@@ -13,6 +13,9 @@ interface EmployeeDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertOrUpdate(employee: EmployeeEntity)
 
+    @Query("SELECT * FROM employee")
+    suspend fun getAll(): List<EmployeeEntity>
+
     @Query("SELECT * FROM employee WHERE id = :id LIMIT 1")
     suspend fun getById(id: Int): EmployeeEntity?
 

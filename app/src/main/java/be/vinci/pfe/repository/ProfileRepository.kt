@@ -41,18 +41,41 @@ class ProfileRepository(
     ): EmployeeDto {
         // 1. Récupérer côté Odoo
         val userDto: UserDto = profileApiService.getCurrentUser(uid, password)
-        val employee = profileApiService.getEmployeeForCurrentUser(uid, password)
+        val employeeDto = profileApiService.getEmployeeForCurrentUser(uid, password)
 
         // 2. Sauver en local
         userDao.insertOrUpdate(userDto.toEntity())
-        employeeDao.insertOrUpdate(employee.toEntity())
-
-        // Save isManager in sharedPrefs
-        secureStorageService.saveIsManager(employee.isManager)
+        employeeDao.insertOrUpdate(employeeDto.toEntity())
 
         // 3. Retourner l'employé courant
-        return employee
+        return employeeDto
     }
+
+    /**
+     * Récupère l'employé associé à l'utilisateur actuellement connecté.
+     *
+     * Cherche d'abord dans la DB locale. Si non trouvé, fait une synchro
+     * complète depuis Odoo.
+     */
+    suspend fun getCurrentEmployee(): EmployeeDto? {
+        val session = authRepository.getCurrentSession() ?: return null
+        val password = authRepository.getStoredPassword() ?: return null
+
+        // On cherche l'employé qui a le bon user_id
+        val allLocalEmployees = employeeDao.getAll().map { it.toDto() }
+        var currentUserEmployee = allLocalEmployees.find { it.userId == session.uid }
+
+        // Si non trouvé en local, on re-synchronise
+        if (currentUserEmployee == null) {
+            syncCurrentUserAndEmployee(session.uid, password)
+            // Et on re-tente de le trouver en local
+            val allLocalEmployeesAfterSync = employeeDao.getAll().map { it.toDto() }
+            currentUserEmployee = allLocalEmployeesAfterSync.find { it.userId == session.uid }
+        }
+
+        return currentUserEmployee
+    }
+
 
     suspend fun getEmployeeById(id: Int): EmployeeDto? {
         val entity = employeeDao.getById(id) ?: return null

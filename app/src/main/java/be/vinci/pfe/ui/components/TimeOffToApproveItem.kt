@@ -9,19 +9,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import be.vinci.pfe.model.dto.TimeOff
-import be.vinci.pfe.model.dto.TimeOffStatus
+import be.vinci.pfe.model.dto.LeaveDto
 import java.text.SimpleDateFormat
-import java.util.*
+import java.util.Locale
 
 @Composable
 fun TimeOffToApproveItem(
-    timeOff: TimeOff,
+    timeOff: LeaveDto,
     onApprove: (Int) -> Unit,
-    onReject: (Int) -> Unit
+    onReject: (Int) -> Unit,
+    onEdit: (LeaveDto) -> Unit,
+    buttonsEnabled: Boolean = true
 ) {
 
-    val typeColor = when (timeOff.type) {
+    val typeColor = when (timeOff.typeName) {
         "Congés Payés" -> Color(0xFF2196F3)
         "Maladie" -> Color(0xFFFF9800)
         "Télétravail" -> Color(0xFF4CAF50)
@@ -29,13 +30,11 @@ fun TimeOffToApproveItem(
         else -> Color.Gray
     }
 
-    val statusColor = when (timeOff.status) {
-        TimeOffStatus.APPROVED -> Color(0xFF4CAF50)
-        TimeOffStatus.PENDING -> Color(0xFFFF9800)
-        TimeOffStatus.REFUSED -> Color(0xFFF44336)
+    val statusColor = when (timeOff.state) {
+        "validate", "confirm" -> Color(0xFF4CAF50)
+        "refuse" -> Color(0xFFF44336)
+        else -> Color(0xFFFF9800)
     }
-
-    val formatter = SimpleDateFormat("dd MMM", Locale.getDefault())
 
     Card(
         elevation = CardDefaults.cardElevation(3.dp),
@@ -58,30 +57,32 @@ fun TimeOffToApproveItem(
                 Spacer(modifier = Modifier.width(16.dp))
 
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = timeOff.type,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
+                    timeOff.typeName?.let {
+                        Text(
+                            text = it,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
 
                     Text(
-                        text = "${formatter.format(timeOff.startDate)} - ${formatter.format(timeOff.endDate)}",
+                        text = "${timeOff.dateFrom ?: "-"} - ${timeOff.dateTo ?: "-"}",
                         color = Color.Gray,
                         style = MaterialTheme.typography.bodySmall
                     )
 
                     Text(
-                        text = "Par ${timeOff.employee}",
+                        text = "Par ${timeOff.employeeName ?: "—"}",
                         color = Color.DarkGray,
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
 
                 Text(
-                    text = when (timeOff.status) {
-                        TimeOffStatus.APPROVED -> "Approuvé"
-                        TimeOffStatus.PENDING -> "En attente"
-                        TimeOffStatus.REFUSED -> "Refusé"
+                    text = when (timeOff.state) {
+                        "validate", "confirm" -> "Approuvé"
+                        "refuse" -> "Refusé"
+                        else -> "En attente"
                     },
                     color = statusColor,
                     fontWeight = FontWeight.Bold
@@ -91,19 +92,32 @@ fun TimeOffToApproveItem(
             Spacer(modifier = Modifier.height(12.dp))
 
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+
                 Button(
                     modifier = Modifier.weight(1f),
-                    onClick = { onApprove(timeOff.id) }
+                    onClick = { onApprove(timeOff.id) },
+                    enabled = buttonsEnabled
                 ) {
-                    Text("Approuver")
+                    Text("Approve")
                 }
 
                 OutlinedButton(
                     modifier = Modifier.weight(1f),
-                    onClick = { onReject(timeOff.id) }
+                    onClick = { onReject(timeOff.id) },
+                    enabled = buttonsEnabled
                 ) {
-                    Text("Refuser")
+                    Text("Refuse")
                 }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            OutlinedButton(
+                modifier = Modifier.fillMaxWidth(),
+                onClick = { onEdit(timeOff) },
+                enabled = buttonsEnabled
+            ) {
+                Text("Modify the dates")
             }
         }
     }
