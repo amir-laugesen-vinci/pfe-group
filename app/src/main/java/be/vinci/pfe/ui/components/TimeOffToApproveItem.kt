@@ -10,6 +10,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import be.vinci.pfe.model.dto.LeaveDto
+import java.text.SimpleDateFormat
+import java.util.Locale
 
 @Composable
 fun TimeOffToApproveItem(

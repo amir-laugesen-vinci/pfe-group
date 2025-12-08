@@ -95,4 +95,5 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.compose.animation:animation")
     implementation("org.apache.xmlrpc:xmlrpc-client:3.1.3")
+    implementation("androidx.core:core-splashscreen:1.0.0")
 }

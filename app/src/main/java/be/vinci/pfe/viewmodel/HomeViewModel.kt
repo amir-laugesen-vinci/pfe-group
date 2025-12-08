@@ -1,38 +1,78 @@
 package be.vinci.pfe.viewmodel
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow // <--- L'IMPORT MANQUANT EST ICI
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import be.vinci.pfe.model.dto.Allocation
-import be.vinci.pfe.model.dto.TimeOff
-import be.vinci.pfe.model.dto.TimeOffStatus
-import java.util.Date
+import be.vinci.pfe.model.dto.LeaveDto
+import be.vinci.pfe.repository.LeaveRepository
+import be.vinci.pfe.repository.AuthRepository
+import be.vinci.pfe.repository.ProfileRepository
+import org.threeten.bp.LocalDate
+import org.threeten.bp.format.DateTimeFormatter
 
-class HomeViewModel : ViewModel() {
+class HomeViewModel(
+    private val leaveRepository: LeaveRepository,
+    private val authRepository: AuthRepository,
+    private val profileRepository: ProfileRepository
+) : ViewModel() {
+
     private val _allocations = MutableStateFlow<List<Allocation>>(emptyList())
-    val allocations = _allocations.asStateFlow() // Maintenant ça marche !
+    val allocations = _allocations.asStateFlow()
 
-    private val _timeOffs = MutableStateFlow<List<TimeOff>>(emptyList())
+    private val _timeOffs = MutableStateFlow<List<LeaveDto>>(emptyList())
     val timeOffs = _timeOffs.asStateFlow()
 
-
+    private val _errorMessage = MutableStateFlow<String?>(null)
+    val errorMessage = _errorMessage.asStateFlow()
 
     init {
         loadData()
     }
 
     fun loadData() {
-        // Simulation de chargement
-        _allocations.value = listOf(
-            Allocation("Congés Payés", 12, 25, "#2196F3"),
-            Allocation("Maladie", 5, 10, "#FF9800")
-        )
+        viewModelScope.launch {
+                val employee = profileRepository.getCurrentEmployee()
+                if (employee == null) {
+                    _errorMessage.value = "Employé non connecté"
+                    return@launch
+                }
+                val leavesListDto = leaveRepository.getLeavesByEmployee(employee.id)
+                val today = LocalDate.now()
+                val formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
 
-        _timeOffs.value = listOf(
-            TimeOff(1, "Congés Payés", Date(), Date(), TimeOffStatus.APPROVED, "2 jours", "Sample Employee"),
-            TimeOff(2, "Télétravail", Date(), Date(), TimeOffStatus.PENDING, "1 jour", "Sample Employee"),
-            TimeOff(1, "Congés Payés", Date(), Date(), TimeOffStatus.APPROVED, "2 jours", "Sample Employee"),
-            TimeOff(2, "Télétravail", Date(), Date(), TimeOffStatus.PENDING, "1 jour", "Sample Employee")
-        )
+            val filteredAndSortedLeaves = leavesListDto
+                .filter { leave ->
+                    try {
+                        if (leave.dateTo != null) {
+                            val endDate = LocalDate.parse(leave.dateTo, formatter)
+                            !endDate.isBefore(today)
+                        } else {
+                            false
+                        }
+                    } catch (e: Exception) {
+                        false
+                    }
+                }
+                .sortedBy { leave ->
+                    try {
+                        LocalDate.parse(leave.dateFrom, formatter)
+                    } catch (e: Exception) {
+                        LocalDate.MAX
+                    }
+                }
+
+                _timeOffs.value = filteredAndSortedLeaves
+                _errorMessage.value = null
+                _allocations.value = listOf(
+                    Allocation("Congés Payés (Simulé)", 12, 25, "#2196F3"),
+                    Allocation("Maladie (Simulé)", 5, 10, "#FF9800")
+                )
+
+        }
     }
+
 }
