@@ -5,18 +5,11 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -24,27 +17,16 @@ import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -52,9 +34,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
+import be.vinci.pfe.R
 import be.vinci.pfe.model.states.LoginState
 
-// Palette locale (tu peux les migrer dans le thème plus tard)
+// Palette locale
 private val PrimaryRed = Color(0xFFC9372E)
 private val LightCream = Color(0xFFFDFAF3)
 
@@ -70,29 +53,28 @@ fun LoginScreen(
     onLoginClicked: () -> Unit,
     navController: NavHostController
 ) {
-    // Juste pour l’affichage (toggle oeil), pas dans le state global
     var passwordVisible by remember { mutableStateOf(false) }
-
-    // Apparition de la carte
     var contentVisible by remember { mutableStateOf(false) }
+
     LaunchedEffect(Unit) { contentVisible = true }
+
     LaunchedEffect(state.isLoggedIn) {
         if (state.isLoggedIn) {
             navController.navigate("home") {
-                popUpTo("login") { inclusive = true } // enlever l'écran login du back stack
+                popUpTo("login") { inclusive = true }
             }
         }
     }
 
-    // Animation du bouton en fonction du loading
     val buttonScale by animateFloatAsState(
         targetValue = if (state.isLoading) 0.96f else 1f,
-        animationSpec = tween(durationMillis = 150),
+        animationSpec = tween(150),
         label = "buttonScale"
     )
+
     val buttonAlpha by animateFloatAsState(
         targetValue = if (state.isLoading) 0.7f else 1f,
-        animationSpec = tween(durationMillis = 150),
+        animationSpec = tween(150),
         label = "buttonAlpha"
     )
 
@@ -118,27 +100,19 @@ fun LoginScreen(
         ) {
             Spacer(modifier = Modifier.weight(1f))
 
-            // ---------- HEADER (logo + titres) ----------
+            // ------------------- LOGO + TITRES -------------------
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Box(
+                Image(
+                    painter = painterResource(id = R.drawable.logo),
+                    contentDescription = "Logo",
                     modifier = Modifier
-                        .size(72.dp)
-                        .background(
-                            color = Color.White.copy(alpha = 0.25f),
-                            shape = RoundedCornerShape(24.dp)
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "LOGO",
-                        color = Color.White.copy(alpha = 0.95f),
-                        fontSize = 13.sp
-                    )
-                }
+                        .size(150.dp)          // Taille du logo
+                        .clip(CircleShape)     // Logo parfaitement rond
+                )
 
                 Text(
                     text = "Gestion de Congés",
@@ -157,12 +131,12 @@ fun LoginScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // ---------- CARTE FORMULAIRE ----------
+            // ------------------- CARTE FORMULAIRE -------------------
             AnimatedVisibility(
                 visible = contentVisible,
-                enter = fadeIn(animationSpec = tween(400)) +
+                enter = fadeIn(tween(400)) +
                         slideInVertically(
-                            initialOffsetY = { fullHeight -> fullHeight / 6 },
+                            initialOffsetY = { it / 6 },
                             animationSpec = tween(400)
                         )
             ) {
@@ -171,22 +145,18 @@ fun LoginScreen(
                         .fillMaxWidth()
                         .wrapContentHeight(),
                     shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = Color.White
-                    ),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 10.dp)
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    elevation = CardDefaults.cardElevation(10.dp)
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(24.dp),
-                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(20.dp)
+                        verticalArrangement = Arrangement.spacedBy(20.dp)
                     ) {
 
-                        // --- Email ---
-                        Column(
-                            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)
-                        ) {
+                        // ------------------- Email -------------------
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
                                 text = "Email",
                                 fontSize = 16.sp,
@@ -201,43 +171,35 @@ fun LoginScreen(
                                     .height(56.dp),
                                 placeholder = {
                                     Text(
-                                        text = "votre.email@entreprise.com",
+                                        "votre.email@entreprise.com",
                                         fontSize = 14.sp,
                                         color = TextLight
                                     )
                                 },
                                 leadingIcon = {
                                     Icon(
-                                        imageVector = Icons.Filled.Email,
+                                        Icons.Filled.Email,
                                         contentDescription = "Icône email",
                                         tint = TextLight
                                     )
                                 },
                                 singleLine = true,
-                                keyboardOptions = KeyboardOptions(
-                                    keyboardType = KeyboardType.Email
-                                ),
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                                 colors = TextFieldDefaults.colors(
                                     focusedTextColor = TextDark,
                                     unfocusedTextColor = TextDark,
                                     focusedContainerColor = Color.White,
                                     unfocusedContainerColor = Color.White,
-                                    disabledContainerColor = Color.White,
                                     focusedIndicatorColor = PrimaryRed,
                                     unfocusedIndicatorColor = BorderGray,
-                                    disabledIndicatorColor = BorderGray,
-                                    cursorColor = PrimaryRed,
-                                    focusedPlaceholderColor = TextLight,
-                                    unfocusedPlaceholderColor = TextLight
+                                    cursorColor = PrimaryRed
                                 ),
                                 shape = RoundedCornerShape(12.dp)
                             )
                         }
 
-                        // --- Mot de passe ---
-                        Column(
-                            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)
-                        ) {
+                        // ------------------- Mot de passe -------------------
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
                                 text = "Mot de passe",
                                 fontSize = 16.sp,
@@ -252,14 +214,14 @@ fun LoginScreen(
                                     .height(56.dp),
                                 placeholder = {
                                     Text(
-                                        text = "••••••••",
+                                        "••••••••",
                                         fontSize = 14.sp,
                                         color = TextLight
                                     )
                                 },
                                 leadingIcon = {
                                     Icon(
-                                        imageVector = Icons.Filled.Lock,
+                                        Icons.Filled.Lock,
                                         contentDescription = "Icône cadenas",
                                         tint = TextLight
                                     )
@@ -275,41 +237,31 @@ fun LoginScreen(
                                     )
                                 },
                                 singleLine = true,
-                                visualTransformation = if (passwordVisible) {
-                                    VisualTransformation.None
-                                } else {
-                                    PasswordVisualTransformation()
-                                },
-                                keyboardOptions = KeyboardOptions(
-                                    keyboardType = KeyboardType.Password
-                                ),
+                                visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                                 colors = TextFieldDefaults.colors(
                                     focusedTextColor = TextDark,
                                     unfocusedTextColor = TextDark,
                                     focusedContainerColor = Color.White,
                                     unfocusedContainerColor = Color.White,
-                                    disabledContainerColor = Color.White,
                                     focusedIndicatorColor = PrimaryRed,
                                     unfocusedIndicatorColor = BorderGray,
-                                    disabledIndicatorColor = BorderGray,
-                                    cursorColor = PrimaryRed,
-                                    focusedPlaceholderColor = TextLight,
-                                    unfocusedPlaceholderColor = TextLight
+                                    cursorColor = PrimaryRed
                                 ),
                                 shape = RoundedCornerShape(12.dp)
                             )
                         }
 
-                        // --- Erreur éventuelle ---
-                        state.errorMessage?.let { msg ->
+                        // ------------------- Message d’erreur -------------------
+                        state.errorMessage?.let {
                             Text(
-                                text = msg,
+                                text = it,
                                 color = PrimaryRed,
                                 fontSize = 13.sp
                             )
                         }
 
-                        // --- Bouton ---
+                        // ------------------- BOUTON -------------------
                         Button(
                             onClick = onLoginClicked,
                             modifier = Modifier
@@ -331,23 +283,17 @@ fun LoginScreen(
                             if (state.isLoading) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
                                     CircularProgressIndicator(
                                         modifier = Modifier.size(20.dp),
                                         strokeWidth = 2.dp,
                                         color = Color.White
                                     )
-                                    Text(
-                                        text = "Connexion...",
-                                        fontSize = 16.sp
-                                    )
+                                    Text("Connexion...", fontSize = 16.sp)
                                 }
                             } else {
-                                Text(
-                                    text = "Se connecter",
-                                    fontSize = 16.sp
-                                )
+                                Text("Se connecter", fontSize = 16.sp)
                             }
                         }
                     }
