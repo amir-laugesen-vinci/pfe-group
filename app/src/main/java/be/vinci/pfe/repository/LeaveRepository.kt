@@ -6,6 +6,8 @@ import be.vinci.pfe.db.entity.LeaveEntity
 import be.vinci.pfe.model.dto.LeaveDto
 import be.vinci.pfe.model.mapper.toDto
 import be.vinci.pfe.model.mapper.toEntity
+import be.vinci.pfe.model.mapper.toDto
+import be.vinci.pfe.model.mapper.toEntity
 import be.vinci.pfe.network.NetworkMonitor
 import be.vinci.pfe.network.NetworkStatus
 import be.vinci.pfe.service.api.LeaveApiService
@@ -137,7 +139,6 @@ class LeaveRepository(
         dateTo: String,
         name: String
     ): Int {
-        Log.d("mylog", "CREATING LEAVE")
         val (uid, password) = requireAuth()
         val isOnline = networkMonitor.currentStatus() == NetworkStatus.AVAILABLE
         Log.d("mylog","ONLINE : ${isOnline}")
@@ -166,6 +167,7 @@ class LeaveRepository(
         } // TODO Handle offline sync
         return newLeaveId
     }
+
 }
 
 
