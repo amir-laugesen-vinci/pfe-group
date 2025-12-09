@@ -213,8 +213,18 @@ fun HomeScreen(
             shape = RoundedCornerShape(20.dp),
             colors = CardDefaults.cardColors(containerColor = Color.White)
         ) {
-            Text("Voir les approbations", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            CustomCalendar(
+                modifier = Modifier.fillMaxWidth().padding(8.dp),
+                blockedPeriods = calendarPeriods,
+                onRangeSelected = { startDate, endDate ->
+                    val startMillis = startDate.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                    val endMillis = endDate.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                    navController.navigate("time-off-req-form/$startMillis/$endMillis")
+                },
+                onLeaveClick = { period -> selectedLeaveDetail = period }
+            )
         }
+
         // Navigation vers l’écran ApprovalScreen
         Button(
             onClick = { navController.navigate("My-History") },
@@ -301,24 +311,21 @@ fun HomeScreen(
         )
     }
 }
-
 @Composable
 fun DataStatItem(label: String, value: String, valueColor: Color) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             text = value,
-            style = MaterialTheme.typography.displaySmall.copy(
+            style = MaterialTheme.typography.headlineSmall.copy(
                 fontWeight = FontWeight.ExtraBold,
                 color = valueColor
             )
         )
         Text(
-            text = label,
-            style = MaterialTheme.typography.bodyMedium,
+            text = label.uppercase(),
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
             color = Color.Gray
         )
     }
-}
-fun formatDate(date: Date): String {
-    return SimpleDateFormat("dd MMM", Locale.getDefault()).format(date)
 }
