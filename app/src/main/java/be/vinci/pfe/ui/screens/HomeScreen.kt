@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import be.vinci.pfe.ui.components.BlockedPeriod
 import be.vinci.pfe.ui.components.CustomCalendar
+import be.vinci.pfe.ui.components.EmptyAllocationContent
 import be.vinci.pfe.ui.components.TimeOffItem
 import be.vinci.pfe.viewmodel.HomeViewModel
 import org.threeten.bp.LocalDate
@@ -109,7 +110,7 @@ fun HomeScreen(
 
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    if (selectedAllocation != null) {
+                    if (allocations.isNotEmpty() && selectedAllocation != null) {
                         val currentAlloc = selectedAllocation!!
 
                         ExposedDropdownMenuBox(
@@ -162,6 +163,8 @@ fun HomeScreen(
                                 DataStatItem("Total", "${currentAlloc.total}", Color.Black)
                             }
                         }
+                    } else if (allocations.isEmpty()) {
+                        EmptyAllocationContent(primaryRed = primaryRed)
                     } else {
                         CircularProgressIndicator(color = Color.White)
                     }
