@@ -37,6 +37,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.ui.graphics.Brush
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -45,15 +46,23 @@ fun HistoryScreen(
     viewModel: HistoryViewModel = viewModel(),
 ){
     val uiState by viewModel.uiState.collectAsState()
+    val cardGradient = Brush.verticalGradient(
+        colors = listOf(
+            Color(0xFFC9372E),
+            Color(0xFFFDFAF3) // Crème (Haut)
+        )
+    )
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Mes congés", fontWeight = FontWeight.Bold, fontSize = 22.sp) },
+                title = {
+                    Text("Mes congés", fontWeight = FontWeight.Bold, fontSize = 22.sp, color = Color.DarkGray) },
                 colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                )
+                    containerColor = Color.Transparent,
+                    titleContentColor = Color.White
+                ),
+                modifier = Modifier.background(cardGradient)
             )
         }
     ) { paddingValues ->
@@ -74,9 +83,9 @@ fun HistoryScreen(
             )
             if (!uiState.isLoading && uiState.error == null) {
                 Text(
-                    text = "${uiState.filteredTimeOffs.size} demande(s)",
+                    text = "${uiState.filteredTimeOffs.size} demande",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = Color.DarkGray,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
                 )
             }

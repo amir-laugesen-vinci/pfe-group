@@ -3,6 +3,7 @@ package be.vinci.pfe.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import be.vinci.pfe.model.dto.LeaveDto
+import be.vinci.pfe.model.states.HistoryState
 import be.vinci.pfe.repository.AuthRepository
 import be.vinci.pfe.repository.LeaveRepository
 import kotlinx.coroutines.Dispatchers
@@ -14,14 +15,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
 import kotlinx.coroutines.withContext
 
-data class HistoryState(
-    val timeOffs: List<LeaveDto> = emptyList(),
-    val filteredTimeOffs: List<LeaveDto> = emptyList(),
-    val selectedFilter: String? = null,
-    val isLoading: Boolean = false,
-    val error: String? = null,
-    val isRefreshing: Boolean = false
-)
 
 class HistoryViewModel(
     private val authRepository: AuthRepository,
@@ -42,11 +35,6 @@ class HistoryViewModel(
                     authRepository.getCurrentSession()
                 }
                 if (session != null) {
-                        // recupere les leave local
-//                    val localLeave = withContext(Dispatchers.IO){
-//                        leaveRepository.getLocalLeave()
-//                    }
-                    // essaye de recupere en remote
                     try {
                         val remoteList = withContext(Dispatchers.IO){
                             leaveRepository.getLeavesByEmployee(session.uid)
@@ -60,15 +48,27 @@ class HistoryViewModel(
                         }
                     }catch (e: Exception){
                         // essaye de recupere en local
-                        _uiState.update {
-                            it.copy(
-                                isLoading = false,
-                                error = "Mode hors ligne : Données locales affichées"
-                            )
-                        }
+//                        try {
+//                            val localList = withContext(Dispatchers.IO){
+//                                leaveRepository.getlocalLeave()
+//                            }
+//                            if (localList.isNotEmpty()) {
+//                                updateUiData(localList)
+//                                _uiState.update {
+//                                    it.copy(error = "Mode hors ligne : Données locales affichées")
+//                                }
+//                            } else {
+//                                // Rien en ligne, rien en local
+//                                _uiState.update {
+//                                    it.copy(error = "Pas de connexion et aucune donnée locale.")
+//                                }
+//                            }
+//                        } catch (localError: Exception){
+//                            _uiState.update {
+//                                it.copy(error = "Pas de connexion et aucune donnée locale.")
+//                            }
+//                        }
                     }
-
-
                 }else{
                     _uiState.update { it.copy(isLoading = false, error = "utilisateur non connecter") }
                 }
@@ -77,6 +77,7 @@ class HistoryViewModel(
                     it.copy(isLoading = false, error = e.localizedMessage ?: "Erreur inconnu")
                 }
             }
+            _uiState.update {it.copy(isLoading = false) }
 
         }
     }

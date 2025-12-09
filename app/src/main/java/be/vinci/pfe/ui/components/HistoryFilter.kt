@@ -58,7 +58,8 @@ fun StatusFilterRow(
             Text(
                 text = "Filtrer par statut",
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold
+                fontWeight = FontWeight.SemiBold, color = Color.DarkGray
+
             )
         }
 
@@ -79,7 +80,7 @@ fun StatusFilterRow(
                         if (isSelected) onClearFilter() else onFilterSelected(status)
 
                     },
-                    label = { Text(getStatusLabel(status)) },
+                    label = { Text(getStatusLabel(status), color = Color.DarkGray) },
                     leadingIcon = if (selectedStatus == status) {
                         {
                             Icon(
