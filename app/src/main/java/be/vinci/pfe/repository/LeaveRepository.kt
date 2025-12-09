@@ -1,6 +1,8 @@
 package be.vinci.pfe.repository
 
 import be.vinci.pfe.model.dto.LeaveDto
+import be.vinci.pfe.model.mapper.toDto
+import be.vinci.pfe.model.mapper.toEntity
 import be.vinci.pfe.service.api.LeaveApiService
 
 class LeaveRepository(
@@ -131,6 +133,7 @@ class LeaveRepository(
             name = name
         )
     }
+
 }
 
 

@@ -225,6 +225,18 @@ fun HomeScreen(
             )
         }
 
+        // Navigation vers l’écran ApprovalScreen
+        Button(
+            onClick = { navController.navigate("My-History") },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp),
+            shape = RoundedCornerShape(12.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFC9372E))
+        ) {
+            Text("Voir History", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        }
+
         Text("Recent Requests", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(vertical = 8.dp))
         if (rawTimeOffs.isEmpty()) {
             Text("No recent requests.", color = Color.Gray, modifier = Modifier.padding(bottom = 32.dp))

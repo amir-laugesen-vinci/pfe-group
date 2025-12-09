@@ -19,4 +19,5 @@ import be.vinci.pfe.db.EmployeeEntity
 abstract class AppDatabase : RoomDatabase() {
     abstract fun userDao(): UserDao
     abstract fun employeeDao(): EmployeeDao
+
 }
