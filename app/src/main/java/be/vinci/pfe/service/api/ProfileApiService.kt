@@ -60,7 +60,8 @@ class ProfileApiService(
                 "user_id",
                 "parent_id",      // ✅ manager (m2o) = parent_id
                 "department_id",   // ✅ département (m2o)
-                "child_ids"
+                "child_ids",
+                "leave_manager_id"
             )
         )
 
@@ -83,7 +84,9 @@ class ProfileApiService(
             department = raw.m2oName("department_id"),
             jobId = raw.m2oId("job_id"),
             jobTitle = raw.m2oName("job_id"),
-            isManager = firstChild != null
+            isManager = firstChild != null,
+            leaveManagerId = raw.m2oId("leave_manager_id") ?: -1,
+            role = null
         )
     }
 
@@ -131,7 +134,9 @@ class ProfileApiService(
                 userId = raw.m2oId("user_id"),
                 jobId = raw.m2oId("job_id"),
                 jobTitle = raw.m2oName("job_id"),
-                isManager = firstChild != null
+                isManager = firstChild != null,
+                leaveManagerId = raw.m2oId("leave_manager_id") ?: -1,
+                role = null
             )
         }
     }

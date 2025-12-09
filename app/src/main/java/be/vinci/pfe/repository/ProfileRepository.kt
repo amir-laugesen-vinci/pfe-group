@@ -70,21 +70,7 @@ class ProfileRepository(
     suspend fun getCurrentEmployee(): EmployeeDto? { //TODO CHECK IF REALLY NEEDED, CAN PBE REPLACED WITH syncCurrentUserAndEmployee
         val session = authRepository.getCurrentSession() ?: return null
         val password = authRepository.getStoredPassword() ?: return null
-        val isOnline = networkMonitor.currentStatus() == NetworkStatus.AVAILABLE
-
-        // On cherche l'employé qui a le bon user_id, mais on l'a déjà dans la db locale avec synccurrentuser
-        val allLocalEmployees = employeeDao.getAll().map { it.toDto() }
-        var currentUserEmployee = allLocalEmployees.find { it.userId == session.uid }
-
-        // Si non trouvé en local, on re-synchronise
-        if (currentUserEmployee == null) {
-            syncCurrentUserAndEmployee(session.uid, password)
-            // Et on re-tente de le trouver en local
-            val allLocalEmployeesAfterSync = employeeDao.getAll().map { it.toDto() }
-            currentUserEmployee = allLocalEmployeesAfterSync.find { it.userId == session.uid }
-        }
-
-        return currentUserEmployee
+        return syncCurrentUserAndEmployee(session.uid, password)
     }
 
     //todo maybe delete as not used
@@ -108,7 +94,7 @@ class ProfileRepository(
     suspend fun getEmployeeByUserId(userId: Int): EmployeeDto? {
         // 1. Essayer de récupérer en local via le DAO
         // (Assure-toi que ton EmployeeDao a bien une méthode getByUserId)
-        val localEntity = employeeDao.getById(userId)
+        val localEntity = employeeDao.getByUserId(userId)
         if (localEntity != null) {
             return localEntity.toDto()
         }

@@ -1,5 +1,7 @@
 package be.vinci.pfe.model.dto
 
+import be.vinci.pfe.model.enums.Role
+
 /**
  * Représente un employé Odoo (hr.employee).
  *
@@ -24,5 +26,7 @@ data class EmployeeDto(
     val userId: Int?,           // hr.employee.user_id[0]
     val jobId: Int?,        // 🔹 id de hr.job (job_id[0])
     val jobTitle: String?,
-    val isManager: Boolean
+    val isManager: Boolean,
+    val leaveManagerId: Int,
+    val role: Role?
 )
