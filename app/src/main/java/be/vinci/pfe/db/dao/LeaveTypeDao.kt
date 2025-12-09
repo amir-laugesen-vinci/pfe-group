@@ -12,6 +12,9 @@ interface LeaveTypeDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertOrUpdate(type: LeaveTypeEntity)
 
+    @Insert
+    suspend fun insertOrUpdate(types: List<LeaveTypeEntity>)
+
     @Query("SELECT * FROM leave_type")
     suspend fun getAllTypes(): List<LeaveTypeEntity>
 }

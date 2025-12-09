@@ -37,7 +37,7 @@ class NetworkMonitor(context: Context) {
         }
     }.distinctUntilChanged()
 
-    private fun currentStatus(): NetworkStatus {
+    fun currentStatus(): NetworkStatus {
         val network = connectivityManager.activeNetwork
         val capabilities = connectivityManager.getNetworkCapabilities(network)
         val hasInternet = capabilities?.hasCapability(

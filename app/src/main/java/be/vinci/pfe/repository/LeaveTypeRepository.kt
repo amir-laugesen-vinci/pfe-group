@@ -4,12 +4,16 @@ import android.util.Log
 import be.vinci.pfe.model.dto.LeaveTypeDto
 import be.vinci.pfe.service.api.LeaveTypeApiService
 import be.vinci.pfe.db.dao.LeaveTypeDao
-import be.vinci.pfe.db.entity.LeaveTypeEntity
+import be.vinci.pfe.model.mapper.toDto
+import be.vinci.pfe.model.mapper.toEntity
+import be.vinci.pfe.network.NetworkMonitor
+import be.vinci.pfe.network.NetworkStatus
 
 class LeaveTypeRepository(
     private val leaveTypeApiService: LeaveTypeApiService,
     private val authRepository: AuthRepository,
-    private val leaveTypeDao: LeaveTypeDao
+    private val leaveTypeDao: LeaveTypeDao,
+    private val networkMonitor: NetworkMonitor
 ) {
 
     /**
@@ -31,31 +35,19 @@ class LeaveTypeRepository(
     suspend fun getAllLeaveTypes(): List<LeaveTypeDto> {
         Log.d("mylog", "GETTING MY LEAVE TYPES IN REPO")
         val (uid, password) = requireAuth()
-        val types = leaveTypeApiService.getAllLeaveTypes(
-            uid = uid,
-            password = password
-        )
-
-        var index : Int = 0;
-
-        while(index < types.size) {
-            Log.d("mylog", "INSERTING LEAVE TYPE ${index} / ${types.size}")
-            val type : LeaveTypeDto = types.get(index)
-            val entity : LeaveTypeEntity = LeaveTypeEntity(
-                id = type.id,
-                name = type.name,
-                timeType = type.timeType,
-                color = type.color,
-                durationType = type.durationType,
-                validationType = type.validationType
+        val isOnline = networkMonitor.currentStatus() == NetworkStatus.AVAILABLE
+        var types: List<LeaveTypeDto>
+        if (isOnline) {
+            val apiTypes = leaveTypeApiService.getAllLeaveTypes(
+                uid = uid,
+                password = password
             )
-            leaveTypeDao.insertOrUpdate(entity)
-            index++;
+            val check = leaveTypeDao.insertOrUpdate(apiTypes.map({ it.toEntity() }))
+            types = apiTypes
+        } else {
+            types = leaveTypeDao.getAllTypes().map{ it.toDto() }
         }
 
-        return leaveTypeApiService.getAllLeaveTypes(
-            uid = uid,
-            password = password
-        )
+        return types
     }
 }

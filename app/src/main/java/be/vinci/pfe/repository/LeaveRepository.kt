@@ -1,11 +1,20 @@
 package be.vinci.pfe.repository
 
+import android.util.Log
+import be.vinci.pfe.db.dao.LeaveDao
+import be.vinci.pfe.db.entity.LeaveEntity
 import be.vinci.pfe.model.dto.LeaveDto
+import be.vinci.pfe.model.mapper.toDto
+import be.vinci.pfe.model.mapper.toEntity
+import be.vinci.pfe.network.NetworkMonitor
+import be.vinci.pfe.network.NetworkStatus
 import be.vinci.pfe.service.api.LeaveApiService
 
 class LeaveRepository(
     private val leaveApiService: LeaveApiService,
-    private val authRepository: AuthRepository
+    private val authRepository: AuthRepository,
+    private val networkMonitor: NetworkMonitor,
+    private val leaveDao: LeaveDao
 ) {
 
     /**
@@ -38,11 +47,19 @@ class LeaveRepository(
      */
     suspend fun getLeavesByEmployee(employeeId: Int): List<LeaveDto> {
         val (uid, password) = requireAuth()
-        return leaveApiService.getLeavesByEmployee(
-            uid = uid,
-            password = password,
-            employeeId = employeeId
-        )
+
+        val isOnline = networkMonitor.currentStatus() == NetworkStatus.AVAILABLE
+
+        if (isOnline){
+            val leaves = leaveApiService.getLeavesByEmployee(
+                uid = uid,
+                password = password,
+                employeeId = employeeId
+            )
+            leaveDao.insertOrUpdate(leaves.map{ it.toEntity() })
+            return leaves
+        }
+        return leaveDao.getLeavesByEmployee(employeeId).map { it.toDto() }
     }
 
     /**
@@ -120,16 +137,34 @@ class LeaveRepository(
         dateTo: String,
         name: String
     ): Int {
+        Log.d("mylog", "CREATING LEAVE")
         val (uid, password) = requireAuth()
-        return leaveApiService.createLeave(
-            uid = uid,
-            password = password,
-            employeeId = employeeId,
-            typeId = typeId,
-            dateFrom = dateFrom,
-            dateTo = dateTo,
-            name = name
-        )
+        val isOnline = networkMonitor.currentStatus() == NetworkStatus.AVAILABLE
+        Log.d("mylog","ONLINE : ${isOnline}")
+        var newLeaveId = 0;
+        if (isOnline) {
+            val ret = leaveApiService.createLeave(
+                uid = uid,
+                password = password,
+                employeeId = employeeId,
+                typeId = typeId,
+                dateFrom = dateFrom,
+                dateTo = dateTo,
+                name = name
+            )
+            Log.d("mylog", "RET ${ret}")
+            if (ret > 0) {
+                // Insert in db
+                val leave = leaveApiService.getLeaveById(uid, password, ret) // Get the newly created leave
+                Log.d("mylog", "FOUND LEAVE IN API ${leave.name}")
+                leaveDao.insertOrUpdate(leave.toEntity())
+                newLeaveId = ret
+            } else {
+                Log.d("mylog", "ERROR IN CREATION OF LEAVE")
+                error("Could not create the leave in Odoo API")
+            }
+        } // TODO Handle offline sync
+        return newLeaveId
     }
 }
 
