@@ -1,5 +1,6 @@
 package be.vinci.pfe.repository
 
+import android.util.Log
 import be.vinci.pfe.model.dto.LeaveDto
 import be.vinci.pfe.model.dto.SubordinateDto
 import be.vinci.pfe.service.api.EmployeeApiService
@@ -78,22 +79,16 @@ class LeaveRepository(
     }
 
     /**
-     *  Récupère les membres de l'équipe (Subordonnés).
+     * Récupère les membres de l'équipe (Subordonnés).
      */
-    suspend fun getSubordinates(): List<SubordinateDto>? {
-        val session = authRepository.getCurrentSession()
-        val password = authRepository.getStoredPassword()
-        // TODO For Kevish, add if offline, get from local db
-        val myEmployee = profileRepository.getUserEmployee()
-        if (myEmployee == null){
-            // TODO for Gabriel => Handle error
-        }
-        if (session != null && password != null) {
-            return employeeApiService.fetchMySubordinates(myEmployee?.userId, uid = session.uid, password = password)
-        } else {
-            // TODO for Gabriel => Handle error
-            return null
-        }
+    //Je l'ai mis sous cette forme suite à des crashs de l'API Odoo.
+    suspend fun getSubordinates(managerId: Int): List<SubordinateDto>? {
+        val (uid, password) = requireAuth()
+        return  employeeApiService.fetchMySubordinates(
+            myEmpId = managerId,
+            uid = uid,
+            password = password
+        )
     }
 
 
