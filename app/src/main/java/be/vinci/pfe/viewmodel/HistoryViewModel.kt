@@ -6,6 +6,7 @@ import be.vinci.pfe.model.dto.LeaveDto
 import be.vinci.pfe.model.states.HistoryState
 import be.vinci.pfe.repository.AuthRepository
 import be.vinci.pfe.repository.LeaveRepository
+import be.vinci.pfe.repository.ProfileRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -18,7 +19,8 @@ import kotlinx.coroutines.withContext
 
 class HistoryViewModel(
     private val authRepository: AuthRepository,
-    private val leaveRepository: LeaveRepository
+    private val leaveRepository: LeaveRepository,
+    private val profileRepository: ProfileRepository
 ): ViewModel(
 ) {
     private val _uiState = MutableStateFlow(HistoryState())
@@ -35,9 +37,10 @@ class HistoryViewModel(
                     authRepository.getCurrentSession()
                 }
                 if (session != null) {
-                    try {
+                    val employer = profileRepository.getEmployeeByUserId(session.uid)
+                    if (employer != null) {
                         val remoteList = withContext(Dispatchers.IO){
-                            leaveRepository.getLeavesByEmployee(session.uid)
+                            leaveRepository.getLeavesByEmployee(employer.id)
                         }
                         _uiState.update {
                             it.copy(
@@ -46,7 +49,15 @@ class HistoryViewModel(
                                 error = null
                             )
                         }
-                    }catch (e: Exception){
+                    }else{
+                        _uiState.update {
+                            it.copy(error = "Aucune fiche employé trouvée pour cet utilisateur.")
+                        }
+                    }
+//                    try {
+//
+//
+//                    }catch (e: Exception){
                         // essaye de recupere en local
 //                        try {
 //                            val localList = withContext(Dispatchers.IO){
@@ -68,7 +79,7 @@ class HistoryViewModel(
 //                                it.copy(error = "Pas de connexion et aucune donnée locale.")
 //                            }
 //                        }
-                    }
+
                 }else{
                     _uiState.update { it.copy(isLoading = false, error = "utilisateur non connecter") }
                 }

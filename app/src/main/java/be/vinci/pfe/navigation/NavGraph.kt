@@ -69,7 +69,8 @@ fun MyNavGraph(navController: NavHostController, appContainer : AppContainer) {
             HistoryScreen(navController = navController, viewModel = viewModel(
                 factory = HistoryViewModelFactory(
                     appContainer.authRepository,
-                    appContainer.leaveRepository
+                    appContainer.leaveRepository,
+                    appContainer.profileRepository
                 )
             )
             )
@@ -85,7 +86,9 @@ fun MyNavGraph(navController: NavHostController, appContainer : AppContainer) {
                     factory = ModifyLeaveViewModelFactory(
                         owner = backStackEntry,
                         leaveRepository = appContainer.leaveRepository,
-                        defaultArgs = backStackEntry.arguments
+                        defaultArgs = backStackEntry.arguments,
+                        profileRepository = appContainer.profileRepository,
+                        authRepository = appContainer.authRepository
                     )
                 )
             LeaveModifyScreen(

@@ -13,7 +13,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -31,7 +30,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.unit.sp
 import be.vinci.pfe.ui.components.getStatusLabel
 
-// Couleurs personnalisées basées sur tes images
 val LightBackground = Color(0xFFF5F5F5)
 val LightSurface = Color.White
 val LightCard = Color(0xFFFAFAFA)

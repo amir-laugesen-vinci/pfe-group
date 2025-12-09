@@ -39,27 +39,18 @@ class ProfileRepository(
     ): EmployeeDto {
         // 1. Récupérer côté Odoo
         val userDto: UserDto = profileApiService.getCurrentUser(uid, password)
-        val fakeEmployee = EmployeeDto(
-            id = 42,
-            name = "Amir Laugesen",
-            workEmail = "amir.laugesen@example.com",
-            mobilePhone = "+32 478 11 22 33",
-            department = "IT & Digital Services",
-            workPhone = "",
-            manager = "",
-            imageBase64 = "",
-            userId = 12,
-            jobId = 1,
-            jobTitle = "Software Engineer"
-        )
             //profileApiService.getEmployeeForCurrentUser(uid, password)
+        val realEmployee = profileApiService.getEmployeeForCurrentUser(uid, password)
 
+        if (realEmployee == null) {
+            error("Aucune fiche employé trouvée pour cet utilisateur (uid: $uid). Vérifie la config Odoo.")
+        }
         // 2. Sauver en local
         userDao.insertOrUpdate(userDto.toEntity())
-        employeeDao.insertOrUpdate(fakeEmployee.toEntity())
+        employeeDao.insertOrUpdate(realEmployee.toEntity())
 
         // 3. Retourner l'employé courant
-        return fakeEmployee
+        return realEmployee
     }
 
     suspend fun getEmployeeById(id: Int): EmployeeDto? {
@@ -73,4 +64,30 @@ class ProfileRepository(
 
 
     fun observeUserById(id: Int) = userDao.observeById(id).map { it?.toDto() }
+
+    suspend fun getEmployeeByUserId(userId: Int): EmployeeDto? {
+        // 1. Essayer de récupérer en local via le DAO
+        // (Assure-toi que ton EmployeeDao a bien une méthode getByUserId)
+        val localEntity = employeeDao.getById(userId)
+        if (localEntity != null) {
+            return localEntity.toDto()
+        }
+
+        val password = authRepository.getStoredPassword()
+
+        if (password != null) {
+            try {
+                val remoteEmployee = profileApiService.getEmployeeForCurrentUser(userId, password)
+
+                if (remoteEmployee != null) {
+                    employeeDao.insertOrUpdate(remoteEmployee.toEntity())
+                    return remoteEmployee
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+
+        return null
+    }
 }

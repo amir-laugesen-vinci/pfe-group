@@ -37,6 +37,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.graphics.Brush
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -52,6 +53,9 @@ fun HistoryScreen(
             Color(0xFFFDFAF3) // Crème (Haut)
         )
     )
+    LaunchedEffect(Unit) {
+        viewModel.loadUserHistory()
+    }
 
     Scaffold(
         topBar = {

@@ -5,9 +5,13 @@ import androidx.lifecycle.AbstractSavedStateViewModelFactory
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.savedstate.SavedStateRegistryOwner
+import be.vinci.pfe.repository.AuthRepository
 import be.vinci.pfe.repository.LeaveRepository
+import be.vinci.pfe.repository.ProfileRepository
 
 class ModifyLeaveViewModelFactory(
+    private val profileRepository: ProfileRepository,
+    private val authRepository: AuthRepository,
     owner: SavedStateRegistryOwner,
     private val leaveRepository: LeaveRepository,
     defaultArgs: Bundle? = null
@@ -21,6 +25,8 @@ class ModifyLeaveViewModelFactory(
     ): T {
         if (modelClass.isAssignableFrom(ModifyLeaveViewModel::class.java)) {
             return ModifyLeaveViewModel(
+                authRepository = authRepository,
+                profileRepository = profileRepository,
                 leaveRepository = leaveRepository,
                 savedStateHandle = handle
             ) as T

@@ -5,7 +5,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import be.vinci.pfe.model.dto.LeaveDto
 import be.vinci.pfe.model.states.ModifyState
+import be.vinci.pfe.repository.AuthRepository
 import be.vinci.pfe.repository.LeaveRepository
+import be.vinci.pfe.repository.ProfileRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -19,6 +21,8 @@ import java.time.Instant
 import java.time.format.DateTimeFormatter
 
 class ModifyLeaveViewModel(
+    private val profileRepository: ProfileRepository,
+    private val authRepository: AuthRepository,
     private val leaveRepository: LeaveRepository,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
@@ -35,35 +39,32 @@ class ModifyLeaveViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
             try {
-//                recuper le Leave du db local
-//                val leave = withContext(Dispatchers.IO){
-//                    leaveRepository.getLeavesByEmployee()
-//                }
-                val leave = withContext(Dispatchers.IO) {
-                    LeaveDto(
-                        id = leaveId,
-                        employeeId = 1,
-                        employeeName = "Moi",
-                        typeId = 1,
-                        typeName = "Congés Payés",
-                        state = "validate",
-                        dateFrom = "2025-12-20",
-                        dateTo = "2025-12-25",
-                        numberOfDays = 5.0,
-                        name = "Vacances de Noël",
-                        department = "IT"
-                    )
+                val session = withContext(Dispatchers.IO) {
+                authRepository.getCurrentSession()
                 }
-                currentLeave = leave
+                if (session != null) {
+                    val employer = profileRepository.getEmployeeByUserId(session.uid)
+                    if (employer != null) {
+                        val remoteList = withContext(Dispatchers.IO) {
+                            leaveRepository.getLeavesByEmployee(employer.id)
+                        }
+                        currentLeave = remoteList.find { leaveDto -> leaveDto.id == leaveId }
+                    } else {
+                        _uiState.update {
+                            it.copy(error = "Aucune fiche employé trouvée pour cet utilisateur.")
+                        }
+                    }
+                }else {
 
-                if (leave != null && leave.dateFrom != null && leave.dateTo != null) {
+                }
+                if (currentLeave != null && currentLeave!!.dateFrom != null && currentLeave!!.dateTo != null) {
 
-                    val startDate = LocalDate.parse(leave.dateFrom)
+                    val startDate = LocalDate.parse(currentLeave!!.dateFrom)
                         .atStartOfDay(ZoneOffset.UTC)
                         .toInstant()
                         .toEpochMilli()
 
-                    val endDate = LocalDate.parse(leave.dateTo)
+                    val endDate = LocalDate.parse(currentLeave!!.dateTo)
                         .atStartOfDay(ZoneOffset.UTC)
                         .toInstant()
                         .toEpochMilli()
