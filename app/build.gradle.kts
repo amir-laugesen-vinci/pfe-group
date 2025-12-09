@@ -69,6 +69,7 @@ dependencies {
     // Room: ajout du runtime et des extensions Kotlin, et utilisation de kapt pour le compiler
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
+    implementation(libs.androidx.ui.graphics)
     kapt(libs.androidx.room.compiler)
     implementation(libs.androidx.media3.exoplayer)
     implementation("androidx.appcompat:appcompat:1.7.1")
@@ -94,5 +95,5 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.compose.animation:animation")
     implementation("org.apache.xmlrpc:xmlrpc-client:3.1.3")
-
+    implementation("androidx.core:core-splashscreen:1.0.0")
 }
