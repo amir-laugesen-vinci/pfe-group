@@ -10,12 +10,14 @@ import be.vinci.pfe.db.dao.UserDao
 import be.vinci.pfe.db.entity.UserEntity
 import be.vinci.pfe.db.entity.EmployeeEntity
 import be.vinci.pfe.db.entity.LeaveTypeEntity
+import be.vinci.pfe.db.entity.SubordinateEntity
 
 @Database(
     entities = [
         EmployeeEntity::class,
         UserEntity::class,
-        LeaveTypeEntity::class
+        LeaveTypeEntity::class,
+        SubordinateEntity::class
     ],
     version = 1,
     exportSchema = false

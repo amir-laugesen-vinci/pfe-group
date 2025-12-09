@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import be.vinci.pfe.db.entity.SubordinateEntity
+import be.vinci.pfe.model.dto.SubordinateDto
 
 @Dao
 interface SubordinateDao {
@@ -12,5 +13,5 @@ interface SubordinateDao {
     suspend fun insertOrUpdate(type: SubordinateEntity)
 
     @Query("SELECT * FROM subordinates")
-    suspend fun getSubordinates()
+    suspend fun getSubordinates():List<SubordinateDto>
 }

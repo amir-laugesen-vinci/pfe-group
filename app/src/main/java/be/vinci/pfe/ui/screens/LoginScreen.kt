@@ -66,7 +66,7 @@ fun LoginScreen(
     navController: NavHostController
 ) {
     LaunchedEffect(state.hasActiveSession) {
-        if (state.hasActiveSession) navController.navigate("home/${state.isManager}")
+        if (state.hasActiveSession) navController.navigate("home")
     }
     // Juste pour l’affichage (toggle oeil), pas dans le state global
     var passwordVisible by remember { mutableStateOf(false) }

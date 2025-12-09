@@ -1,5 +1,6 @@
 package be.vinci.pfe.service.api
 
+import be.vinci.pfe.model.dto.Allocation
 import be.vinci.pfe.model.dto.LeaveDto
 
 class LeaveApiService(
@@ -27,7 +28,9 @@ class LeaveApiService(
                 "state",
                 "request_date_from",
                 "request_date_to",
-                "number_of_days"
+                "number_of_days",
+                "max_leaves",
+                "virtual_remaining_leaves"
             )
         )
 
@@ -44,6 +47,8 @@ class LeaveApiService(
                 dateTo = raw.string("request_date_to"),
                 numberOfDays = raw.double("number_of_days"),
                 department = raw.string("department"),
+                totalAlloc = raw.int("max_leaves") ?: 0,
+                remainingAlloc = raw.int("virtual_remaining_leaves") ?: 0
             )
         }
     }
@@ -75,7 +80,9 @@ class LeaveApiService(
                 "state",
                 "request_date_from",
                 "request_date_to",
-                "number_of_days"
+                "number_of_days",
+                "max_leaves",
+                "virtual_remaining_leaves"
             )
         )
 
@@ -92,6 +99,8 @@ class LeaveApiService(
                 dateTo = raw.string("request_date_to"),
                 numberOfDays = raw.double("number_of_days"),
                 department = raw.string("department"),
+                totalAlloc = raw.int("max_leaves") ?: 0,
+                remainingAlloc = raw.int("virtual_remaining_leaves") ?: 0
             )
         }
     }

@@ -1,7 +1,6 @@
 package be.vinci.pfe.navigation
 
-import AppContainer
-import TimeOffRequestScreen
+import be.vinci.pfe.AppContainer
 import be.vinci.pfe.ui.screens.TimeOffRequestScreen
 import android.annotation.SuppressLint
 import androidx.compose.foundation.layout.PaddingValues
@@ -18,7 +17,6 @@ import be.vinci.pfe.ui.screens.ApprovalScreen
 import be.vinci.pfe.ui.screens.AssignTimeOffScreen
 import be.vinci.pfe.ui.screens.HomeScreen
 import be.vinci.pfe.ui.screens.LoginScreen
-import be.vinci.pfe.ui.screens.TimeOffRequestScreen
 import be.vinci.pfe.viewmodel.HomeViewModel
 import be.vinci.pfe.viewmodel.LoginViewModel
 import be.vinci.pfe.viewmodel.LoginViewModelFactory
