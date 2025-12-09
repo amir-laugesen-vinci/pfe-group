@@ -1,6 +1,6 @@
 package be.vinci.pfe.model.mapper
 
-import be.vinci.pfe.db.EmployeeEntity
+import be.vinci.pfe.db.entity.EmployeeEntity
 import be.vinci.pfe.model.dto.EmployeeDto
 
 // DTO -> Entity
@@ -15,7 +15,8 @@ fun EmployeeDto.toEntity() = EmployeeEntity(
     manager = manager,
     department = department,
     jobId = jobId,
-    jobTitle = jobTitle
+    jobTitle = jobTitle,
+    isManager = isManager
 )
 
 // Entity -> DTO
@@ -25,11 +26,11 @@ fun EmployeeEntity.toDto() = EmployeeDto(
     workEmail = workEmail,
     workPhone = workPhone,
     mobilePhone = mobilePhone,
-    imageBase64 = imageBase64,
-    userId = userId,
     manager = manager,
     department = department,
+    imageBase64 = imageBase64,
+    userId = userId,
     jobId = jobId,
-    jobTitle = jobTitle
-
+    jobTitle = jobTitle,
+    isManager = isManager,
 )

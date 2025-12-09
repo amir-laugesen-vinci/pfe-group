@@ -6,18 +6,23 @@ import be.vinci.pfe.model.dto.EmployeeDto
 import be.vinci.pfe.model.dto.UserDto
 import be.vinci.pfe.model.mapper.toDto
 import be.vinci.pfe.model.mapper.toEntity
+import be.vinci.pfe.network.NetworkMonitor
+import be.vinci.pfe.network.NetworkStatus
 import be.vinci.pfe.service.api.ProfileApiService
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import be.vinci.pfe.repository.AuthRepository
+import be.vinci.pfe.service.local.SecureStorageService
 
 class ProfileRepository(
     private val userDao: UserDao,
     private val employeeDao: EmployeeDao,
     private val profileApiService: ProfileApiService,
-    private val authRepository: AuthRepository
+    private val authRepository: AuthRepository,
+    private val secureStorageService: SecureStorageService,
+    private val networkMonitor: NetworkMonitor
 ) {
-    suspend fun getAllEmployees(): List<EmployeeDto> {
+    suspend fun getAllEmployees(): List<EmployeeDto> { //TODO CHECK IF REALLY NEEDED TO HAVE ALL EMPLOYEES DATA
         val session = authRepository.getCurrentSession()
             ?: error("Utilisateur non connecté")
         val password = authRepository.getStoredPassword()
@@ -37,13 +42,20 @@ class ProfileRepository(
         uid: Int,
         password: String
     ): EmployeeDto {
+        val isOnline = networkMonitor.currentStatus() == NetworkStatus.AVAILABLE
         // 1. Récupérer côté Odoo
-        val userDto: UserDto = profileApiService.getCurrentUser(uid, password)
-        val employeeDto = profileApiService.getEmployeeForCurrentUser(uid, password)
+        var employeeDto: EmployeeDto
 
-        // 2. Sauver en local
-        userDao.insertOrUpdate(userDto.toEntity())
-        employeeDao.insertOrUpdate(employeeDto.toEntity())
+        // 2. Si online, récupérer le user et l'emp de l'api, sinon prendre du local
+        if (isOnline) {
+            val userDto: UserDto = profileApiService.getCurrentUser(uid, password)
+            employeeDto = profileApiService.getEmployeeForCurrentUser(uid, password)
+            userDao.insertOrUpdate(userDto.toEntity())
+            employeeDao.insertOrUpdate(employeeDto.toEntity())
+        } else {
+            employeeDto = employeeDao.getByUserId(uid)?.toDto() ?:
+                    error("User is not found locally, turn on internet to login")
+        }
 
         // 3. Retourner l'employé courant
         return employeeDto
@@ -55,11 +67,12 @@ class ProfileRepository(
      * Cherche d'abord dans la DB locale. Si non trouvé, fait une synchro
      * complète depuis Odoo.
      */
-    suspend fun getCurrentEmployee(): EmployeeDto? {
+    suspend fun getCurrentEmployee(): EmployeeDto? { //TODO CHECK IF REALLY NEEDED, CAN PBE REPLACED WITH syncCurrentUserAndEmployee
         val session = authRepository.getCurrentSession() ?: return null
         val password = authRepository.getStoredPassword() ?: return null
+        val isOnline = networkMonitor.currentStatus() == NetworkStatus.AVAILABLE
 
-        // On cherche l'employé qui a le bon user_id
+        // On cherche l'employé qui a le bon user_id, mais on l'a déjà dans la db locale avec synccurrentuser
         val allLocalEmployees = employeeDao.getAll().map { it.toDto() }
         var currentUserEmployee = allLocalEmployees.find { it.userId == session.uid }
 
@@ -74,17 +87,22 @@ class ProfileRepository(
         return currentUserEmployee
     }
 
-
+    //todo maybe delete as not used
     suspend fun getEmployeeById(id: Int): EmployeeDto? {
-        val entity = employeeDao.getById(id) ?: return null
+        val entity = employeeDao.getByUserId(id) ?: return null
         return entity.toDto()
     }
 
+    fun getIsManager(): Boolean {
+        return secureStorageService.getIsManager()
+    }
+
+    // TODO DELETE AS NOT USED
     fun observeEmployeeById(id: Int): Flow<EmployeeDto?> {
         return employeeDao.observeById(id).map { it?.toDto() }
     }
 
-
+    // TODO DELETE AS NOT USED
     fun observeUserById(id: Int) = userDao.observeById(id).map { it?.toDto() }
 
     suspend fun getEmployeeByUserId(userId: Int): EmployeeDto? {

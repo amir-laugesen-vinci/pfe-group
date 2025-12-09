@@ -1,12 +1,19 @@
 package be.vinci.pfe.repository
 
+import android.util.Log
+import be.vinci.pfe.db.AppDatabase
+import be.vinci.pfe.db.entity.UserEntity
 import be.vinci.pfe.model.dto.AuthSessionDto
+import be.vinci.pfe.model.dto.UserDto
 import be.vinci.pfe.service.api.AuthApiService
+import be.vinci.pfe.service.api.ProfileApiService
 import be.vinci.pfe.service.local.SecureStorageService
 
 class AuthRepository(
     private val authApiService: AuthApiService,
-    private val secureStorageService: SecureStorageService
+    private val secureStorageService: SecureStorageService,
+    private val profileApiService: ProfileApiService,
+    private val db: AppDatabase
 ) {
 
     /**
@@ -30,6 +37,18 @@ class AuthRepository(
             login = session.login,
             password = password
         )
+
+        // Get user infos
+        val user : UserDto = profileApiService.getCurrentUser(session.uid, password)
+
+        val userInDb : UserEntity = UserEntity(
+            session.uid,
+            user.name,
+            session.login,
+            partnerId = user.partnerId,
+            employeeId = user.employeeId
+        )
+        db.userDao().insertOrUpdate(userInDb)
 
         return session
     }

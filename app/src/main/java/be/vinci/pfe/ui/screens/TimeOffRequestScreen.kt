@@ -216,7 +216,7 @@ fun TimeOffRequestScreen(
                             } else {
                                 localError = null
                                 viewModel.submitRequest(startDate, endDate, description)
-                                navController.popBackStack()
+                                // navController.popBackStack()
                             }
                         } else {
                             localError = "PLease select a time off type."
@@ -227,6 +227,11 @@ fun TimeOffRequestScreen(
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFC9372E))
                 ) {
                     Text("Send request")
+                }
+                LaunchedEffect(uiState.isSuccess) {
+                    if (uiState.isSuccess) {
+                        navController.popBackStack()
+                    }
                 }
             }
         }

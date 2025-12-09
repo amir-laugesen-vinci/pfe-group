@@ -10,6 +10,17 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -36,6 +47,7 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
 import be.vinci.pfe.R
 import be.vinci.pfe.model.states.LoginState
+import be.vinci.pfe.ui.components.NoInternetAndNoUserCard
 
 // Palette locale
 private val PrimaryRed = Color(0xFFC9372E)
@@ -53,6 +65,10 @@ fun LoginScreen(
     onLoginClicked: () -> Unit,
     navController: NavHostController
 ) {
+    LaunchedEffect(state.hasActiveSession) {
+        if (state.hasActiveSession) navController.navigate("home")
+    }
+    // Juste pour l’affichage (toggle oeil), pas dans le state global
     var passwordVisible by remember { mutableStateOf(false) }
     var contentVisible by remember { mutableStateOf(false) }
 
@@ -106,23 +122,31 @@ fun LoginScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Image(
-                    painter = painterResource(id = R.drawable.logo),
-                    contentDescription = "Logo",
+                Box(
                     modifier = Modifier
-                        .size(150.dp)          // Taille du logo
-                        .clip(CircleShape)     // Logo parfaitement rond
-                )
+                        .size(72.dp)
+                        .background(
+                            color = Color.White.copy(alpha = 0.25f),
+                            shape = RoundedCornerShape(24.dp)
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "LOGO",
+                        color = Color.White.copy(alpha = 0.95f),
+                        fontSize = 13.sp
+                    )
+                }
 
                 Text(
-                    text = "Leave Management",
+                    text = "Gestion de Congés",
                     fontSize = 22.sp,
                     color = Color.White,
                     textAlign = TextAlign.Center
                 )
 
                 Text(
-                    text = "Sign in to your account",
+                    text = "Connectez-vous à votre compte",
                     fontSize = 14.sp,
                     color = Color.White.copy(alpha = 0.9f),
                     textAlign = TextAlign.Center
@@ -131,7 +155,16 @@ fun LoginScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // ------------------- CARTE FORMULAIRE -------------------
+            // Si user n'a pas internet et n'a pas de user dans les prefs
+            if(!state.hasActiveSession && !state.isOnline) {
+                NoInternetAndNoUserCard()
+                Box(
+                    modifier = Modifier.fillMaxHeight(0.6f)
+                )
+                return
+            }
+
+            // ---------- CARTE FORMULAIRE ----------
             AnimatedVisibility(
                 visible = contentVisible,
                 enter = fadeIn(tween(400)) +

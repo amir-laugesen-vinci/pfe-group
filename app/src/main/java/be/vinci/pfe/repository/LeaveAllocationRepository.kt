@@ -1,11 +1,21 @@
 package be.vinci.pfe.repository
 
+import androidx.lifecycle.viewModelScope
+import be.vinci.pfe.db.dao.LeaveDao
 import be.vinci.pfe.model.dto.LeaveAllocationDto
+import be.vinci.pfe.network.NetworkMonitor
+import be.vinci.pfe.network.NetworkStatus
 import be.vinci.pfe.service.api.LeaveAllocationApiService
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 
 class LeaveAllocationRepository(
     private val leaveAllocationApiService: LeaveAllocationApiService,
-    private val authRepository: AuthRepository
+    private val authRepository: AuthRepository,
+    private val networkMonitor: NetworkMonitor,
+    private val leaveDao: LeaveDao
 ) {
 
     /**
@@ -21,6 +31,7 @@ class LeaveAllocationRepository(
         return session.uid to password
     }
 
+    //TODO MAYBE UNUSED BECAUSE OF VIRTUAL REMAINING DAYS AND TOTAL DAYS-> DELETE
     /**
      * Toutes les allocations de congés pour un employé donné.
      */
@@ -34,6 +45,7 @@ class LeaveAllocationRepository(
         )
     }
 
+    //TODO MAYBE UNUSED BECAUSE OF VIRTUAL REMAINING DAYS AND TOTAL DAYS-> DELETE
     /**
      * Allocations pour un employé + un type de congé.
      */

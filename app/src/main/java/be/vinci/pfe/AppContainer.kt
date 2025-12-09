@@ -2,6 +2,7 @@ package be.vinci.pfe
 
 import android.content.Context
 import be.vinci.pfe.db.config.DatabaseConfig
+import be.vinci.pfe.network.NetworkMonitor
 import be.vinci.pfe.repository.AuthRepository
 import be.vinci.pfe.repository.LeaveAllocationRepository
 import be.vinci.pfe.repository.LeaveRepository
@@ -36,24 +37,34 @@ class AppContainer(context: Context) {
     // Services locaux
     private val secureStorageService = SecureStorageService(context)
 
+    val networkMonitor = NetworkMonitor(context)
+
     // Repositories
-    val authRepository = AuthRepository(authApiService, secureStorageService)
+    val authRepository = AuthRepository(authApiService, secureStorageService, profileApiService, db)
     val profileRepository = ProfileRepository(
         userDao = db.userDao(),
         employeeDao = db.employeeDao(),
         profileApiService = profileApiService,
-        authRepository = authRepository
+        authRepository = authRepository,
+        secureStorageService = secureStorageService,
+        networkMonitor = networkMonitor
     )
     val leaveRepository = LeaveRepository(
         leaveApiService = leaveApiService,
-        authRepository = authRepository
+        authRepository = authRepository,
+        networkMonitor = networkMonitor,
+        leaveDao = db.leaveDao(),
     )
     val leaveTypeRepository = LeaveTypeRepository(
         leaveTypeApiService = leaveTypeApiService,
-        authRepository = authRepository
+        authRepository = authRepository,
+        leaveTypeDao = db.leaveTypeDao(),
+        networkMonitor = networkMonitor
     )
     val leaveAllocationRepository = LeaveAllocationRepository(
         leaveAllocationApiService = leaveAllocationApiService,
-        authRepository = authRepository
+        authRepository = authRepository,
+        networkMonitor = networkMonitor,
+        leaveDao = db.leaveDao()
     )
 }

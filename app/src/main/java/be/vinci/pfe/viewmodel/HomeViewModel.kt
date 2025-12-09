@@ -67,12 +67,23 @@ class HomeViewModel(
 
                 _timeOffs.value = filteredAndSortedLeaves
                 _errorMessage.value = null
-                _allocations.value = listOf(
-                    Allocation("Congés Payés (Simulé)", 12, 25, "#2196F3"),
-                    Allocation("Maladie (Simulé)", 5, 10, "#FF9800")
-                )
-
+                _allocations.value = extractAllocations(leavesListDto)
         }
     }
-
+    private fun extractAllocations(leaves: List<LeaveDto>): List<Allocation> {
+        return leaves
+            .filter { it.typeName != null }
+            .groupBy { it.typeName }
+            .map { (type, list) ->
+                var tot: Int = list.first().totalAlloc
+                if (tot == 0) {
+                    tot = list.first().numberOfDays?.toInt() ?: 0
+                }
+                Allocation(
+                    type!!,
+                    list.first().remainingAlloc,
+                    tot
+                )
+            }
+    }
 }

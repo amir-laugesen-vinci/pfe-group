@@ -90,7 +90,8 @@ fun MyNavGraph(
             val viewModel : LoginViewModel = viewModel(
                 factory = LoginViewModelFactory(
                     appContainer.authRepository,
-                    appContainer.profileRepository
+                    appContainer.profileRepository,
+                    appContainer.networkMonitor
                 )
             )
             val state by viewModel.state.collectAsStateWithLifecycle()
