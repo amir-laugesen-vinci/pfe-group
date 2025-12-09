@@ -37,37 +37,60 @@ fun HomeScreen(
     navController: NavController,
     viewModel: HomeViewModel
 ) {
+    // --- 1. ÉTATS DU VIEWMODEL ---
     val allocations by viewModel.allocations.collectAsState()
     val rawTimeOffs by viewModel.timeOffs.collectAsState()
     val teamMembers by viewModel.teamMembers.collectAsState()
-    val viewedEmployee by viewModel.viewedEmployee.collectAsState()
+    val viewedEmployee by viewModel.viewedEmployee.collectAsState() // null = Moi
 
+    // État local pour le dialog
     var selectedLeaveDetail by remember { mutableStateOf<BlockedPeriod?>(null) }
 
+    // --- 2. STYLE ---
     val primaryRed = Color(0xFFC9372E)
     val backgroundGray = Color(0xFFF4F6F8)
-    val cardGradient = Brush.verticalGradient(colors = listOf(primaryRed, Color(0xFFE57373)))
-    val buttonGradient = Brush.horizontalGradient(colors = listOf(primaryRed, Color(0xFFE57373)))
 
+    val cardGradient = Brush.verticalGradient(
+        colors = listOf(primaryRed, Color(0xFFE57373))
+    )
+    val buttonGradient = Brush.horizontalGradient(
+        colors = listOf(primaryRed, Color(0xFFE57373))
+    )
+
+    // --- 3. PRÉPARATION DONNÉES CALENDRIER ---
     val calendarPeriods = remember(rawTimeOffs) {
         val formatterWithTime = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
         val apiFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
+
         fun parseDate(dateString: String?): LocalDate? {
             if (dateString.isNullOrEmpty()) return null
-            return try { LocalDate.parse(dateString, apiFormatter) }
-            catch (e: Exception) { try { LocalDateTime.parse(dateString, formatterWithTime).toLocalDate() } catch (e2: Exception) { null } }
+            return try {
+                LocalDate.parse(dateString, apiFormatter)
+            } catch (e: Exception) {
+                try {
+                    LocalDateTime.parse(dateString, formatterWithTime).toLocalDate()
+                } catch (e2: Exception) { null }
+            }
         }
+
         rawTimeOffs.mapNotNull { leave ->
             val start = parseDate(leave.dateFrom)
             val end = parseDate(leave.dateTo)
             if (start == null || end == null) return@mapNotNull null
+
             val colorInt = when (leave.state) {
-                "APPROVED" -> Color(0xFF4CAF50).toArgb()
-                "PENDING" -> Color(0xFFFF9800).toArgb()
-                "REFUSED" -> Color(0xFFF44336).toArgb()
+                "validate" -> Color(0xFF4CAF50).toArgb()
+                "validate1" -> Color(0xFF2196F3).toArgb()
+                "confirm" -> Color(0xFFFF9800).toArgb()
+                "refuse" -> Color(0xFFF44336).toArgb()
                 else -> Color.Gray.toArgb()
             }
-            BlockedPeriod(start, end, colorInt, leave.id, leave.typeName ?: "Leave", leave.state ?: "Unknown", leave.name)
+            BlockedPeriod(
+                start, end, colorInt, leave.id,
+                leave.typeName ?: "Leave",
+                leave.state ?: "Unknown",
+                leave.name
+            )
         }
     }
 
@@ -75,7 +98,9 @@ fun HomeScreen(
     var selectedAllocation by remember { mutableStateOf(allocations.firstOrNull()) }
 
     LaunchedEffect(allocations) {
-        if (selectedAllocation == null && allocations.isNotEmpty()) selectedAllocation = allocations.first()
+        if (selectedAllocation == null && allocations.isNotEmpty()) {
+            selectedAllocation = allocations.first()
+        }
     }
 
     Column(
@@ -90,24 +115,43 @@ fun HomeScreen(
     ) {
         Spacer(modifier = Modifier.height(16.dp))
 
+        // --- A. SÉLECTEUR D'EMPLOYÉ ---
         if (teamMembers.isNotEmpty()) {
             EmployeeSelector(
                 teamMembers = teamMembers,
                 currentSelection = viewedEmployee,
-                onEmployeeSelected = { employee -> viewModel.switchCalendarTo(employee) }
+                onEmployeeSelected = { employee ->
+                    viewModel.switchCalendarTo(employee)
+                }
             )
         }
 
-        Card(elevation = CardDefaults.cardElevation(8.dp), shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
+        // --- B. CARTE SOLDE ---
+        Card(
+            elevation = CardDefaults.cardElevation(8.dp),
+            shape = RoundedCornerShape(24.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
             Box(modifier = Modifier.fillMaxWidth().background(cardGradient)) {
-                Column(modifier = Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(
+                    modifier = Modifier.padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
                     val headerTitle = if (viewedEmployee == null) "Time Off Balance" else "${viewedEmployee!!.name}'s Balance"
-                    Text(text = headerTitle, style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = 0.9f))
+                    Text(
+                        text = headerTitle,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = Color.White.copy(alpha = 0.9f)
+                    )
                     Spacer(modifier = Modifier.height(16.dp))
 
                     if (selectedAllocation != null) {
                         val currentAlloc = selectedAllocation!!
-                        ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = !expanded }, modifier = Modifier.fillMaxWidth()) {
+                        ExposedDropdownMenuBox(
+                            expanded = expanded,
+                            onExpandedChange = { expanded = !expanded },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
                             OutlinedTextField(
                                 value = currentAlloc.type,
                                 onValueChange = {},
@@ -116,87 +160,158 @@ fun HomeScreen(
                                 modifier = Modifier.menuAnchor().fillMaxWidth(),
                                 shape = RoundedCornerShape(16.dp),
                                 textStyle = LocalTextStyle.current.copy(fontWeight = FontWeight.Bold, color = Color.White),
-                                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Color.White, unfocusedBorderColor = Color.White.copy(alpha = 0.5f), focusedContainerColor = Color.White.copy(alpha = 0.1f), unfocusedContainerColor = Color.Transparent)
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = Color.White,
+                                    unfocusedBorderColor = Color.White.copy(alpha = 0.5f),
+                                    focusedContainerColor = Color.White.copy(alpha = 0.1f),
+                                    unfocusedContainerColor = Color.Transparent
+                                )
                             )
                             ExposedDropdownMenu(expanded, { expanded = false }) {
-                                allocations.forEach { allocation -> DropdownMenuItem(text = { Text(allocation.type) }, onClick = { selectedAllocation = allocation; expanded = false }) }
+                                allocations.forEach { allocation ->
+                                    DropdownMenuItem(
+                                        text = { Text(allocation.type) },
+                                        onClick = { selectedAllocation = allocation; expanded = false }
+                                    )
+                                }
                             }
                         }
                         Spacer(modifier = Modifier.height(20.dp))
-                        Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
-                            Row(modifier = Modifier.padding(vertical = 16.dp, horizontal = 8.dp).fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = Color.White),
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(vertical = 16.dp, horizontal = 8.dp).fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceEvenly
+                            ) {
                                 DataStatItem("Remaining", "${currentAlloc.remaining}", primaryRed)
                                 DataStatItem("Used", "${currentAlloc.total - currentAlloc.remaining}", Color.Gray)
                                 DataStatItem("Total", "${currentAlloc.total}", Color.Black)
                             }
                         }
-                    } else { CircularProgressIndicator(color = Color.White) }
+                    } else {
+                        CircularProgressIndicator(color = Color.White)
+                    }
                 }
             }
         }
 
+        // --- C. BOUTONS D'ACTION ---
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            // Bouton Principal
+
+            // 1. Bouton Principal
             if (viewedEmployee == null) {
-                Button(onClick = { navController.navigate("time-off-req-form/${System.currentTimeMillis()}/${System.currentTimeMillis()}") }, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.buttonColors(containerColor = primaryRed), elevation = ButtonDefaults.buttonElevation(4.dp)) {
-                    Icon(Icons.Default.DateRange, contentDescription = null, modifier = Modifier.size(20.dp))
+                // Mode "Moi" -> Faire une demande
+                Button(
+                    onClick = {
+                        val today = System.currentTimeMillis()
+                        navController.navigate("time-off-req-form/$today/$today")
+                    },
+                    modifier = Modifier.fillMaxWidth().height(54.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = primaryRed),
+                    elevation = ButtonDefaults.buttonElevation(4.dp)
+                ) {
+                    Icon(Icons.Default.DateRange, null, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(8.dp))
                     Text("New Request", fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 }
             } else {
-                Box(modifier = Modifier.fillMaxWidth().height(54.dp).background(buttonGradient, RoundedCornerShape(16.dp))) {
-                    Button(onClick = { navController.navigate("assign-time-off") }, modifier = Modifier.fillMaxSize(), shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent), elevation = ButtonDefaults.buttonElevation(0.dp)) {
-                        Icon(Icons.Default.DateRange, contentDescription = null, modifier = Modifier.size(20.dp))
+                // Mode "Employé" -> Assigner (Gradient)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(54.dp)
+                        .background(buttonGradient, RoundedCornerShape(16.dp))
+                ) {
+                    Button(
+                        onClick = { navController.navigate("assign-time-off") },
+                        modifier = Modifier.fillMaxSize(),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
+                        elevation = ButtonDefaults.buttonElevation(0.dp)
+                    ) {
+                        Icon(Icons.Default.DateRange, null, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(8.dp))
                         Text("Assign to ${viewedEmployee!!.name}", fontSize = 18.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
 
-            // Boutons Secondaires
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            // 2. Boutons Secondaires
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                // Bouton Assign (Visible seulement si on est sur Moi)
                 if (viewedEmployee == null) {
-                    OutlinedButton(onClick = { navController.navigate("assign-time-off") }, modifier = Modifier.weight(1f).height(50.dp), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = primaryRed), border = androidx.compose.foundation.BorderStroke(1.dp, primaryRed.copy(alpha = 0.5f))) {
+                    OutlinedButton(
+                        onClick = { navController.navigate("assign-time-off") },
+                        modifier = Modifier.weight(1f).height(50.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = primaryRed),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, primaryRed.copy(alpha = 0.5f))
+                    ) {
                         Text("Assign", fontWeight = FontWeight.SemiBold)
                     }
                 }
-                OutlinedButton(onClick = { navController.navigate("approval") }, modifier = Modifier.weight(1f).height(50.dp), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = primaryRed), border = androidx.compose.foundation.BorderStroke(1.dp, primaryRed.copy(alpha = 0.5f))) {
+
+                // Bouton Approve
+                OutlinedButton(
+                    onClick = { navController.navigate("approval") },
+                    modifier = Modifier.weight(1f).height(50.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = primaryRed),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, primaryRed.copy(alpha = 0.5f))
+                ) {
                     Text("Approve", fontWeight = FontWeight.SemiBold)
                 }
             }
 
-            // BOUTON TEAM SCHEDULE (Nouveau)
+            // 3. Bouton "View Team Schedule" (Si Manager)
             if (teamMembers.isNotEmpty()) {
                 OutlinedButton(
-                    onClick = { navController.navigate("team_schedule") }, // Route vers le planning
+                    onClick = { navController.navigate("team_schedule") },
                     modifier = Modifier.fillMaxWidth().height(50.dp),
                     shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.DarkGray),
                     border = androidx.compose.foundation.BorderStroke(1.dp, Color.LightGray)
                 ) {
-                    Icon(Icons.Default.Groups, contentDescription = null, modifier = Modifier.size(20.dp))
+                    Icon(Icons.Default.Groups, null, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(8.dp))
                     Text("View Team Schedule", fontWeight = FontWeight.Medium)
                 }
             }
         }
 
-        Card(elevation = CardDefaults.cardElevation(2.dp), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+        // --- D. CALENDRIER ---
+        Card(
+            elevation = CardDefaults.cardElevation(2.dp),
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.White)
+        ) {
             CustomCalendar(
                 modifier = Modifier.fillMaxWidth().padding(8.dp),
                 blockedPeriods = calendarPeriods,
                 onRangeSelected = { startDate, endDate ->
                     val startMillis = startDate.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
                     val endMillis = endDate.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
-                    if (viewedEmployee == null) navController.navigate("time-off-req-form/$startMillis/$endMillis")
-                    else navController.navigate("assign-time-off")
+                    if (viewedEmployee == null) {
+                        navController.navigate("time-off-req-form/$startMillis/$endMillis")
+                    } else {
+                        navController.navigate("assign-time-off")
+                    }
                 },
                 onLeaveClick = { period -> selectedLeaveDetail = period }
             )
         }
 
+        // --- E. LISTE ---
         val listTitle = if (viewedEmployee == null) "Recent Requests" else "${viewedEmployee!!.name}'s Requests"
         Text(listTitle, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(vertical = 8.dp))
+
         if (rawTimeOffs.isEmpty()) {
             Text("No recent requests.", color = Color.Gray, modifier = Modifier.padding(bottom = 32.dp))
         } else {
@@ -207,22 +322,60 @@ fun HomeScreen(
         }
     }
 
+    // --- F. DIALOG DÉTAILS ---
     if (selectedLeaveDetail != null) {
         val leave = selectedLeaveDetail!!
         val displayFormatter = remember { DateTimeFormatter.ofPattern("EEEE, MMMM d, yyyy", Locale.ENGLISH) }
+
         AlertDialog(
             onDismissRequest = { selectedLeaveDetail = null },
-            icon = { Icon(Icons.Default.DateRange, contentDescription = null, tint = Color(leave.colorInt)) },
-            title = { Text(text = leave.typeName, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold) },
+            icon = { Icon(Icons.Default.DateRange, null, tint = Color(leave.colorInt)) },
+            title = {
+                Text(text = leave.typeName, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) { Text("Status: ", style = MaterialTheme.typography.bodyLarge); Text(text = when(leave.status) { "APPROVED" -> "Approved"; "PENDING" -> "Pending"; "REFUSED" -> "Refused"; else -> leave.status }, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, color = Color(leave.colorInt)) }
+                    // Statut
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Status: ", style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            text = when (leave.status) {
+                                "validate" -> "Approved"
+                                "validate1" -> "Approved (Level 1)"
+                                "confirm" -> "Pending"
+                                "refuse" -> "Refused"
+                                else -> leave.status
+                            },
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(leave.colorInt)
+                        )
+                    }
                     HorizontalDivider()
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { Text("From:", style = MaterialTheme.typography.labelMedium, color = Color.Gray); Text(leave.start.format(displayFormatter), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium); Spacer(modifier = Modifier.height(4.dp)); Text("To:", style = MaterialTheme.typography.labelMedium, color = Color.Gray); Text(leave.end.format(displayFormatter), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium) }
-                    if (!leave.description.isNullOrEmpty() && leave.description != "null") { Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFF5F5F5)), modifier = Modifier.fillMaxWidth()) { Text(text = "Reason: ${leave.description}", modifier = Modifier.padding(12.dp), style = MaterialTheme.typography.bodyMedium, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic) } }
+                    // Dates
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("From:", style = MaterialTheme.typography.labelMedium, color = Color.Gray)
+                        Text(leave.start.format(displayFormatter), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text("To:", style = MaterialTheme.typography.labelMedium, color = Color.Gray)
+                        Text(leave.end.format(displayFormatter), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                    }
+                    // Motif
+                    if (!leave.description.isNullOrEmpty() && leave.description != "null") {
+                        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFF5F5F5)), modifier = Modifier.fillMaxWidth()) {
+                            Text(
+                                text = "Reason: ${leave.description}",
+                                modifier = Modifier.padding(12.dp),
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontStyle = androidx.compose.ui.text.font.FontStyle.Italic
+                            )
+                        }
+                    }
                 }
             },
-            confirmButton = { TextButton(onClick = { selectedLeaveDetail = null }) { Text("Close") } }
+            confirmButton = {
+                TextButton(onClick = { selectedLeaveDetail = null }) { Text("Close") }
+            }
         )
     }
 }
@@ -230,7 +383,15 @@ fun HomeScreen(
 @Composable
 fun DataStatItem(label: String, value: String, valueColor: Color) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(text = value, style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold, color = valueColor))
-        Text(text = label.uppercase(), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Color.Gray)
+        Text(
+            text = value,
+            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold, color = valueColor)
+        )
+        Text(
+            text = label.uppercase(),
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            color = Color.Gray
+        )
     }
 }

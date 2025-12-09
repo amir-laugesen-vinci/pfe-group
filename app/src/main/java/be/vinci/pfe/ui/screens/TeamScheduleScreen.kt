@@ -42,7 +42,10 @@ fun TeamScheduleScreen(
     val daysToShow = 31 // Affiche 1 mois
     val dates = remember { List(daysToShow) { startDate.plusDays(it.toLong()) } }
 
-    // État de scroll partagé pour synchroniser les colonnes
+    // Formatteur de date optimisé (créé une seule fois)
+    val apiDateFormatter = remember { DateTimeFormatter.ofPattern("yyyy-MM-dd") }
+
+    // État de scroll partagé pour synchroniser les colonnes horizontalement
     val horizontalScrollState = rememberScrollState()
 
     val primaryRed = Color(0xFFC9372E)
@@ -63,15 +66,21 @@ fun TeamScheduleScreen(
     ) { padding ->
         Column(modifier = Modifier.padding(padding).fillMaxSize()) {
 
-            // Légende
+            // Légende (Mise à jour avec les nouveaux états)
             Row(
-                modifier = Modifier.fillMaxWidth().padding(16.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 12.dp, horizontal = 8.dp)
+                    .horizontalScroll(rememberScrollState()), // Permet de scroller la légende si petit écran
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 LegendItem(Color(0xFF4CAF50), "Approved")
+                LegendItem(Color(0xFF2196F3), "Approved L1") // Bleu
                 LegendItem(Color(0xFFFF9800), "Pending")
                 LegendItem(Color(0xFFF44336), "Refused")
             }
+
+            Divider(color = Color.LightGray)
 
             // --- TABLEAU ---
 
@@ -135,12 +144,12 @@ fun TeamScheduleScreen(
                         // Grille des Jours (Scroll synchronisé)
                         Row(modifier = Modifier.horizontalScroll(horizontalScrollState)) {
                             dates.forEach { date ->
-                                // Chercher si congé ce jour-là
+                                // Chercher si congé ce jour-là (Optimisé)
                                 val leaveOnThisDay = item.leaves.find { leave ->
-                                    val df = DateTimeFormatter.ofPattern("yyyy-MM-dd")
                                     try {
-                                        val start = LocalDate.parse(leave.dateFrom?.take(10), df)
-                                        val end = LocalDate.parse(leave.dateTo?.take(10), df)
+                                        // On prend juste les 10 premiers caractères (yyyy-MM-dd) pour éviter les erreurs d'heure
+                                        val start = LocalDate.parse(leave.dateFrom?.take(10), apiDateFormatter)
+                                        val end = LocalDate.parse(leave.dateTo?.take(10), apiDateFormatter)
                                         !date.isBefore(start) && !date.isAfter(end)
                                     } catch (e: Exception) { false }
                                 }
@@ -191,11 +200,13 @@ fun DateHeaderCell(date: LocalDate) {
 fun DayCell(leave: LeaveDto?, date: LocalDate) {
     val isWeekend = date.dayOfWeek.value == 6 || date.dayOfWeek.value == 7
 
+    // CORRECTION MAJEURE : Utilisation des statuts Odoo (validate, confirm...)
     val backgroundColor = when {
         leave == null -> if (isWeekend) Color(0xFFF5F5F5) else Color.Transparent
-        leave.state == "APPROVED" -> Color(0xFF4CAF50)
-        leave.state == "PENDING" -> Color(0xFFFF9800)
-        leave.state == "REFUSED" -> Color(0xFFF44336)
+        leave.state == "validate" -> Color(0xFF4CAF50)   // Vert
+        leave.state == "validate1" -> Color(0xFF2196F3)  // Bleu (Niveau 1)
+        leave.state == "confirm" -> Color(0xFFFF9800)    // Orange (En attente)
+        leave.state == "refuse" -> Color(0xFFF44336)     // Rouge
         else -> Color.Gray
     }
 
