@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import be.vinci.pfe.model.dto.EmployeeDto
 import be.vinci.pfe.model.dto.LeaveTypeDto
+import be.vinci.pfe.model.dto.SubordinateDto
 import be.vinci.pfe.viewmodel.TimeOffViewModel
 import kotlinx.coroutines.launch
 import org.threeten.bp.Instant
@@ -26,6 +27,9 @@ fun AssignTimeOffScreen(
     navController: NavController,
     timeOffViewModel: TimeOffViewModel
 ) {
+    LaunchedEffect(Unit) {
+        timeOffViewModel.initData()
+    }
     val employees by timeOffViewModel.employees.collectAsState()
     val leaveTypes by timeOffViewModel.leaveTypes.collectAsState()
     val loading by timeOffViewModel.loading.collectAsState()
@@ -42,6 +46,7 @@ fun AssignTimeOffScreen(
         }
     }
 
+
     val today = remember { LocalDate.now() }
     val dateFormatter = remember {
         DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.FRANCE)
@@ -54,7 +59,7 @@ fun AssignTimeOffScreen(
     var selectedType by remember { mutableStateOf<LeaveTypeDto?>(null) }
 
     var expandedEmployee by remember { mutableStateOf(false) }
-    var selectedEmployee by remember { mutableStateOf<EmployeeDto?>(null) }
+    var selectedEmployee by remember { mutableStateOf<SubordinateDto?>(null) }
 
     var description by remember { mutableStateOf("") }
 
@@ -209,7 +214,7 @@ fun AssignTimeOffScreen(
 
                     coroutineScope.launch {
                         val success = timeOffViewModel.assign(
-                            employeeId = selectedEmployee!!.id,
+                            employeeId = selectedEmployee!!.employeeId,
                             typeId = selectedType!!.id,
                             startDate = startDate.toString(),
                             endDate = endDate.toString(),

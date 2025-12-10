@@ -10,8 +10,9 @@ import be.vinci.pfe.model.dto.SubordinateDto
 @Dao
 interface SubordinateDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertOrUpdate(type: SubordinateEntity)
-
+    suspend fun insertOrUpdate(sub: SubordinateEntity)
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertOrUpdate(subs: List<SubordinateEntity>)
     @Query("SELECT * FROM subordinates")
     suspend fun getSubordinates():List<SubordinateDto>
 }

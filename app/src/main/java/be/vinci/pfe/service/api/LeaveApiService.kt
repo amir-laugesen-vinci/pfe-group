@@ -97,7 +97,6 @@ class LeaveApiService(
         )
 
         return result.map { raw ->
-            Log.d("mylog", "GETTING THE LEAVE aAZSA A FOR THE EMPLOYEE ${raw["can_refuse"]}")
             LeaveDto(
                 id = raw.int("id")!!,
                 name = raw.string("name"),

@@ -2,8 +2,12 @@ package be.vinci.pfe.repository
 
 import android.util.Log
 import be.vinci.pfe.db.dao.EmployeeDao
+import be.vinci.pfe.db.dao.SubordinateDao
 import be.vinci.pfe.db.dao.UserDao
+import be.vinci.pfe.db.entity.EmployeeEntity
+import be.vinci.pfe.db.entity.SubordinateEntity
 import be.vinci.pfe.model.dto.EmployeeDto
+import be.vinci.pfe.model.dto.SubordinateDto
 import be.vinci.pfe.model.dto.UserDto
 import be.vinci.pfe.model.enums.Role
 import be.vinci.pfe.model.mapper.toDto
@@ -14,6 +18,7 @@ import be.vinci.pfe.service.api.ProfileApiService
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import be.vinci.pfe.repository.AuthRepository
+import be.vinci.pfe.service.api.EmployeeApiService
 import be.vinci.pfe.service.local.SecureStorageService
 
 class ProfileRepository(
@@ -22,7 +27,9 @@ class ProfileRepository(
     private val profileApiService: ProfileApiService,
     private val authRepository: AuthRepository,
     private val secureStorageService: SecureStorageService,
-    private val networkMonitor: NetworkMonitor
+    private val networkMonitor: NetworkMonitor,
+    private val employeeApiService: EmployeeApiService,
+    private val subordinateDao: SubordinateDao
 ) {
     suspend fun getAllEmployees(): List<EmployeeDto> { //TODO CHECK IF REALLY NEEDED TO HAVE ALL EMPLOYEES DATA
         val session = authRepository.getCurrentSession()
@@ -85,6 +92,34 @@ class ProfileRepository(
         val session = authRepository.getCurrentSession() ?: return null
         val password = authRepository.getStoredPassword() ?: return null
         return syncCurrentUserAndEmployee(session.uid, password)
+    }
+
+    suspend fun getUserEmployee(): EmployeeEntity? {
+        val userId = authRepository.getCurrentSession()?.uid
+        return employeeDao.getByUserId(userId?: -1)
+    }
+
+    suspend fun getAllSubordinates(): List<SubordinateDto> {
+        val session = authRepository.getCurrentSession() ?: error("User not found in local memory")
+        val password = authRepository.getStoredPassword() ?: error("Password not found in local memory")
+
+        val isOnline = networkMonitor.currentStatus() == NetworkStatus.AVAILABLE
+        var resp: List<SubordinateDto>
+
+        if (isOnline) {
+            resp = employeeApiService.fetchAllSubordinates(session.uid, password)
+
+            subordinateDao.insertOrUpdate(resp.map{
+                SubordinateEntity(
+                    employeeId = it.employeeId,
+                    name = it.name,
+                    jobTitle = it.jobTitle
+                )
+            })
+        } else {
+            resp = subordinateDao.getSubordinates()
+        }
+        return resp
     }
 
     //todo maybe delete as not used
