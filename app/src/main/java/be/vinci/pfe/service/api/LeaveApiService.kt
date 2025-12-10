@@ -1,5 +1,7 @@
 package be.vinci.pfe.service.api
 
+import android.util.Log
+import be.vinci.pfe.model.dto.Allocation
 import be.vinci.pfe.model.dto.LeaveDto
 
 class LeaveApiService(
@@ -27,7 +29,9 @@ class LeaveApiService(
                 "state",
                 "request_date_from",
                 "request_date_to",
-                "number_of_days"
+                "number_of_days",
+                "max_leaves",
+                "virtual_remaining_leaves"
             )
         )
 
@@ -44,6 +48,8 @@ class LeaveApiService(
                 dateTo = raw.string("request_date_to"),
                 numberOfDays = raw.double("number_of_days"),
                 department = raw.string("department"),
+                totalAlloc = raw.int("max_leaves") ?: 0,
+                remainingAlloc = raw.int("virtual_remaining_leaves") ?: 0
             )
         }
     }
@@ -75,7 +81,9 @@ class LeaveApiService(
                 "state",
                 "request_date_from",
                 "request_date_to",
-                "number_of_days"
+                "number_of_days",
+                "max_leaves",
+                "virtual_remaining_leaves"
             )
         )
 
@@ -92,8 +100,60 @@ class LeaveApiService(
                 dateTo = raw.string("request_date_to"),
                 numberOfDays = raw.double("number_of_days"),
                 department = raw.string("department"),
+                totalAlloc = raw.int("max_leaves") ?: 0,
+                remainingAlloc = raw.int("virtual_remaining_leaves") ?: 0
             )
         }
+    }
+
+    /**
+     * Récupérer un congé par id
+     */
+    suspend fun getLeaveById(
+        uid: Int,
+        password: String,
+        leaveId: Int
+    ): LeaveDto {
+        val domain = listOf(
+            listOf("id", "=", leaveId)
+        )
+
+        val result = odooClient.searchRead(
+            uid = uid,
+            password = password,
+            model = "hr.leave",
+            domain = domain,
+            fields = listOf(
+                "id",
+                "name",
+                "employee_id",
+                "holiday_status_id",
+                "state",
+                "request_date_from",
+                "request_date_to",
+                "number_of_days",
+                "max_leaves",
+                "virtual_remaining_leaves"
+            )
+        )
+
+        val raw = result.firstOrNull()
+        if (raw == null) throw error("Could not find the leave of id ${leaveId}")
+        return LeaveDto(
+            id = raw.int("id")!!,
+            name = raw.string("name"),
+            employeeId = raw.m2oId("employee_id"),
+            employeeName = raw.m2oName("employee_id"),
+            typeId = raw.m2oId("holiday_status_id"),
+            typeName = raw.m2oName("holiday_status_id"),
+            state = raw.string("state"),
+            dateFrom = raw.string("request_date_from"),
+            dateTo = raw.string("request_date_to"),
+            numberOfDays = raw.double("number_of_days"),
+            department = raw.string("department"),
+            totalAlloc = raw.int("max_leaves") ?: 0,
+            remainingAlloc = raw.int("virtual_remaining_leaves") ?: 0
+        )
     }
 
     // ----------------------------------------------------------------
@@ -196,17 +256,24 @@ class LeaveApiService(
             "request_date_to" to dateTo,
             "name" to name
         )
+        Log.d("mylog", "ADDING LEAVE IN API ${values}")
+        return try {
+            val result = odooClient.callMethod(
+                uid = uid,
+                password = password,
+                model = "hr.leave",
+                method = "create",
+                args = listOf(values)
+            )
+            Log.d("mylog", "LEAVE ADDED ${result.toString()}")
 
-        val result = odooClient.callMethod(
-            uid = uid,
-            password = password,
-            model = "hr.leave",
-            method = "create",
-            args = listOf(values)
-        )
-
-        return (result as? Int)
-            ?: error("Impossible de récupérer l'id du nouveau congé")
+            (result as? Int)
+                ?: error("Impossible de récupérer l'id du nouveau congé")
+        } catch (e: Exception) {
+            Log.e("mylog", "ERROR CREATING LEAVE: ${e.message}", e)
+            e.printStackTrace()
+            throw e  // Re-throw to be caught by caller
+        }
     }
 
     /**

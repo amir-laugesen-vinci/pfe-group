@@ -59,12 +59,17 @@ class ProfileApiService(
                 "image_1920",
                 "user_id",
                 "parent_id",      // ✅ manager (m2o) = parent_id
-                "department_id"   // ✅ département (m2o)
+                "department_id",   // ✅ département (m2o)
+                "child_ids"
             )
         )
 
         val raw = result.firstOrNull()
             ?: error("Employee with id $employeeId not found in Odoo")
+
+        // Check if is manager
+        val childIds = result.firstOrNull()?.get("child_ids") as Array<*>
+        val firstChild = childIds.firstOrNull()
 
         return EmployeeDto(
             id = raw.int("id")!!,
@@ -77,7 +82,8 @@ class ProfileApiService(
             manager = raw.m2oName("parent_id"),
             department = raw.m2oName("department_id"),
             jobId = raw.m2oId("job_id"),
-            jobTitle = raw.m2oName("job_id")
+            jobTitle = raw.m2oName("job_id"),
+            isManager = firstChild != null
         )
     }
 
@@ -103,9 +109,14 @@ class ProfileApiService(
                 "user_id",
                 "parent_id",      // manager
                 "department_id",   // département
-                "job_id"          // poste
+                "job_id",          // poste
+                "child_ids"
             )
         )
+
+        // Check if is manager
+        val childIds = result.firstOrNull()?.get("child_ids") as Array<*>
+        val firstChild = childIds.firstOrNull()
 
         return result.map { raw ->
             EmployeeDto(
@@ -114,12 +125,13 @@ class ProfileApiService(
                 workEmail = raw.string("work_email"),
                 workPhone = raw.string("work_phone"),
                 mobilePhone = raw.string("mobile_phone"),
-                imageBase64 = raw.string("image_1920"),
-                userId = raw.m2oId("user_id"),
                 manager = raw.m2oName("parent_id"),
                 department = raw.m2oName("department_id"),
+                imageBase64 = raw.string("image_1920"),
+                userId = raw.m2oId("user_id"),
                 jobId = raw.m2oId("job_id"),
-                jobTitle = raw.m2oName("job_id")
+                jobTitle = raw.m2oName("job_id"),
+                isManager = firstChild != null
             )
         }
     }

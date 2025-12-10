@@ -18,10 +18,11 @@ data class EmployeeDto(
     val workEmail: String?,    // hr.employee.work_email
     val workPhone: String?,    // hr.employee.work_phone
     val mobilePhone: String?,  // hr.employee.mobile_phone
-    val manager : String?,       // hr.employee.parent_id.name
-    val department : String?,    // hr.employee.department_id.name
+    val manager: String?,       // hr.employee.parent_id.name
+    val department: String?,    // hr.employee.department_id.name
     val imageBase64: String?,  // hr.employee.image_1920 (base64)
     val userId: Int?,           // hr.employee.user_id[0]
     val jobId: Int?,        // 🔹 id de hr.job (job_id[0])
-    val jobTitle: String?
+    val jobTitle: String?,
+    val isManager: Boolean
 )

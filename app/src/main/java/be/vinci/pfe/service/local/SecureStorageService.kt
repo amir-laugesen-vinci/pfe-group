@@ -26,6 +26,14 @@ class SecureStorageService(context: Context) {
 
     fun getPassword(): String? = prefs.getString("password", null)
 
+    fun saveIsManager(isManager: Boolean) {
+        prefs.edit().putBoolean("isManager", isManager).apply()
+    }
+
+    fun getIsManager(): Boolean {
+        return prefs.getBoolean("isManager", false)
+    }
+
     fun clear() {
         prefs.edit().clear().apply()
     }

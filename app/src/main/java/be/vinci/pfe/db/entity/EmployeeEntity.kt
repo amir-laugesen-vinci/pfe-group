@@ -1,8 +1,7 @@
-package be.vinci.pfe.db
+package be.vinci.pfe.db.entity
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey
-import kotlinx.coroutines.Job
 
 /**
  * Représente un employé Odoo stocké en local.
@@ -20,5 +19,6 @@ data class EmployeeEntity(
     val manager: String?,
     val department: String?,
     val jobId: Int?,
-    val jobTitle: String?
+    val jobTitle: String?,
+    val isManager: Boolean
 )

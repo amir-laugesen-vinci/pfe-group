@@ -16,16 +16,13 @@ import be.vinci.pfe.ui.theme.Pfegroup2Theme
 import com.jakewharton.threetenabp.AndroidThreeTen // <--- IMPORTANT
 
 class MainActivity : ComponentActivity() {
-    val appContainer: AppContainer by lazy {
-        AppContainer(this)
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
         AndroidThreeTen.init(this)
-
         enableEdgeToEdge()
+
+        val appContainer = (application as PfeApplication).appContainer
+
         setContent {
             Pfegroup2Theme {
                 Pfegroup2App(appContainer)
