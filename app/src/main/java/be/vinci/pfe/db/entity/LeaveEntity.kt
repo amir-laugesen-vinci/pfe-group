@@ -20,7 +20,9 @@ data class LeaveEntity(
     val totalAlloc: Int,
     val remainingAlloc: Int,
     val lastModified: Long = System.currentTimeMillis(),
-    val syncStatus: SyncStatus = SyncStatus.SYNCED
+    val syncStatus: SyncStatus = SyncStatus.SYNCED,
+    val isHalfDay: Boolean = false,
+    val halfDayPeriod: String? = null
 )
 
 enum class SyncStatus { SYNCED, TO_ADD, TO_UPDATE, TO_DELETE }

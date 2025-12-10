@@ -17,4 +17,7 @@ interface LeaveTypeDao {
 
     @Query("SELECT * FROM leave_type")
     suspend fun getAllTypes(): List<LeaveTypeEntity>
+
+    @Query("SELECT * FROM leave_type WHERE id = :id")
+    suspend fun getTypeById(id: Int): LeaveTypeEntity?
 }

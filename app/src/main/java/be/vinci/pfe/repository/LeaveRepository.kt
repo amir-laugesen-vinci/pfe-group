@@ -203,7 +203,9 @@ class LeaveRepository(
         typeId: Int,
         dateFrom: String,
         dateTo: String,
-        name: String
+        name: String,
+        isHalfDay: Boolean = false,
+        halfDayPeriod: String? = null
     ) {
         // A. Création de l'objet local (ID Local auto-généré, RemoteID null)
         val localLeave = LeaveEntity(
@@ -216,12 +218,14 @@ class LeaveRepository(
             state = "confirm", // Statut par défaut "En attente" (nom technique Odoo souvent 'confirm')
             dateFrom = dateFrom,
             dateTo = dateTo,
-            numberOfDays = 0.0, // Sera calculé par Odoo au retour
+            numberOfDays = if (isHalfDay) 0.5 else 0.0, // Sera calculé par Odoo au retour
             name = name,
             department = null,
             totalAlloc = 0,
             remainingAlloc = 0,
-            syncStatus = SyncStatus.TO_ADD // IMPORTANT : Marqué pour envoi
+            syncStatus = SyncStatus.TO_ADD,
+            isHalfDay = isHalfDay,
+            halfDayPeriod = halfDayPeriod
         )
 
         // B. Sauvegarde immédiate en DB -> L'UI affiche le congé tout de suite
@@ -238,7 +242,9 @@ class LeaveRepository(
                     typeId = typeId,
                     dateFrom = dateFrom,
                     dateTo = dateTo,
-                    name = name
+                    name = name,
+                    isHalfDay = isHalfDay,       // Transmis à l'API
+                    halfDayPeriod = halfDayPeriod // Transmis à l'API
                 )
 
                 if (odooId > 0) {
@@ -278,7 +284,9 @@ class LeaveRepository(
                         typeId = leave.typeId,
                         dateFrom = leave.dateFrom,
                         dateTo = leave.dateTo,
-                        name = leave.name ?: ""
+                        name = leave.name ?: "",
+                        isHalfDay = leave.isHalfDay ?: false,
+                        halfDayPeriod = leave.halfDayPeriod
                     )
 
                     if (odooId > 0) {
