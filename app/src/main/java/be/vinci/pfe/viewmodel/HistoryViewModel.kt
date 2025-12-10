@@ -15,6 +15,10 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
 import kotlinx.coroutines.withContext
+import org.threeten.bp.Instant
+import org.threeten.bp.LocalDate
+import org.threeten.bp.ZoneOffset
+import org.threeten.bp.format.DateTimeFormatter
 
 
 class HistoryViewModel(
@@ -37,7 +41,7 @@ class HistoryViewModel(
                     authRepository.getCurrentSession()
                 }
                 if (session != null) {
-                    val employer = profileRepository.getEmployeeByUserId(session.uid)
+                    val employer = profileRepository.syncCurrentUserAndEmployee(session.uid, authRepository.getStoredPassword().toString())
                     if (employer != null) {
                         val remoteList = withContext(Dispatchers.IO){
                             leaveRepository.getLeavesByEmployee(employer.id)
@@ -54,32 +58,6 @@ class HistoryViewModel(
                             it.copy(error = "Aucune fiche employé trouvée pour cet utilisateur.")
                         }
                     }
-//                    try {
-//
-//
-//                    }catch (e: Exception){
-                        // essaye de recupere en local
-//                        try {
-//                            val localList = withContext(Dispatchers.IO){
-//                                leaveRepository.getlocalLeave()
-//                            }
-//                            if (localList.isNotEmpty()) {
-//                                updateUiData(localList)
-//                                _uiState.update {
-//                                    it.copy(error = "Mode hors ligne : Données locales affichées")
-//                                }
-//                            } else {
-//                                // Rien en ligne, rien en local
-//                                _uiState.update {
-//                                    it.copy(error = "Pas de connexion et aucune donnée locale.")
-//                                }
-//                            }
-//                        } catch (localError: Exception){
-//                            _uiState.update {
-//                                it.copy(error = "Pas de connexion et aucune donnée locale.")
-//                            }
-//                        }
-
                 }else{
                     _uiState.update { it.copy(isLoading = false, error = "utilisateur non connecter") }
                 }
@@ -137,6 +115,77 @@ class HistoryViewModel(
                 _uiState.update { it.copy( isRefreshing = false) }
             }
         }
+        loadUserHistory()
     }
 
+    fun onEditClick(leave: LeaveDto) {
+        val startDate = try {
+            leave.dateFrom?.let { LocalDate.parse(it).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli() }
+        } catch (e: Exception) { null }
+
+        val endDate = try {
+            leave.dateTo?.let { LocalDate.parse(it).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli() }
+        } catch (e: Exception) { null }
+
+        _uiState.update {
+            it.copy(
+                editingLeave = leave,
+                modStartDate = startDate,
+                modEndDate = endDate,
+                modError = null,
+                isModLoading = false,
+                isModSuccess = false
+            )
+        }
+    }
+
+    fun onDatesChanged(start: Long?, end: Long?) {
+        _uiState.update { it.copy(modStartDate = start, modEndDate = end) }
+    }
+
+    fun dismissPopup() {
+        _uiState.update { it.copy(editingLeave = null) }
+    }
+
+    fun saveModification() {
+        val currentState = _uiState.value
+        val leave = currentState.editingLeave ?: return
+        val startMillis = currentState.modStartDate
+        val endMillis = currentState.modEndDate
+
+        if (startMillis == null || endMillis == null) {
+            _uiState.update { it.copy(modError = "Veuillez sélectionner des dates.") }
+            return
+        }
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isModLoading = true, modError = null) }
+            try {
+                val formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
+                val newStartStr = Instant.ofEpochMilli(startMillis).atZone(ZoneOffset.UTC).format(formatter)
+                val newEndStr = Instant.ofEpochMilli(endMillis).atZone(ZoneOffset.UTC).format(formatter)
+
+                if (LocalDate.parse(newStartStr).isBefore(LocalDate.now())) {
+                    _uiState.update { it.copy(isModLoading = false, modError = "Impossible de modifier vers le passé.") }
+                    return@launch
+                }
+
+                val success = withContext(Dispatchers.IO) {
+                    leaveRepository.updateLeave(
+                        leave.id, leave.employeeId, leave.typeId,
+                        newStartStr, newEndStr, leave.name, leave.department
+                    )
+                }
+
+                if (success) {
+                    _uiState.update { it.copy(isModLoading = false, isModSuccess = true, editingLeave = null) }
+                    loadUserHistory() // Recharger la liste pour voir les changements
+                } else {
+                    _uiState.update { it.copy(isModLoading = false, modError = "Erreur lors de la sauvegarde API.") }
+                }
+            } catch (e: Exception) {
+                _uiState.update { it.copy(isModLoading = false, modError = e.localizedMessage) }
+            }
+        }
+    }
 }

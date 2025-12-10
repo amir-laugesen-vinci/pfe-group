@@ -17,15 +17,12 @@ import be.vinci.pfe.ui.screens.ApprovalScreen
 import be.vinci.pfe.ui.screens.AssignTimeOffScreen
 import be.vinci.pfe.ui.screens.HistoryScreen
 import be.vinci.pfe.ui.screens.HomeScreen
-import be.vinci.pfe.ui.screens.LeaveModifyScreen
 import be.vinci.pfe.ui.screens.LoginScreen
 import be.vinci.pfe.viewmodel.HistoryViewModelFactory
 import be.vinci.pfe.ui.screens.TimeOffRequestScreen
 import be.vinci.pfe.viewmodel.HomeViewModel
 import be.vinci.pfe.viewmodel.LoginViewModel
 import be.vinci.pfe.viewmodel.LoginViewModelFactory
-import be.vinci.pfe.viewmodel.ModifyLeaveViewModel
-import be.vinci.pfe.viewmodel.ModifyLeaveViewModelFactory
 import be.vinci.pfe.viewmodel.TimeOffViewModel
 import be.vinci.pfe.viewmodel.HomeViewModelFactory
 import be.vinci.pfe.viewmodel.TimeOffRequestViewModel
@@ -123,27 +120,6 @@ fun MyNavGraph(
                     appContainer.profileRepository
                 )
             )
-            )
-        }
-        composable (
-            "Leave-modify/{leaveId}",
-            arguments = listOf(
-                navArgument("leaveId") { type = NavType.IntType }
-            )
-        ) {
-            backStackEntry ->
-                val viewModel: ModifyLeaveViewModel = viewModel(
-                    factory = ModifyLeaveViewModelFactory(
-                        owner = backStackEntry,
-                        leaveRepository = appContainer.leaveRepository,
-                        defaultArgs = backStackEntry.arguments,
-                        profileRepository = appContainer.profileRepository,
-                        authRepository = appContainer.authRepository
-                    )
-                )
-            LeaveModifyScreen(
-                navController = navController,
-                viewModel = viewModel
             )
         }
     }
