@@ -36,38 +36,24 @@ class HistoryViewModel(
 
     fun loadUserHistory(){
         viewModelScope.launch { _uiState.update { it.copy(isLoading = true, error = null) }
-            try {
-                val session = withContext(Dispatchers.IO) {
-                    authRepository.getCurrentSession()
+            val employer = profileRepository.getCurrentEmployee()
+            if (employer != null) {
+                val remoteList = withContext(Dispatchers.IO){
+                    leaveRepository.getLeavesByEmployee(employer.id)
                 }
-                if (session != null) {
-                    val employer = profileRepository.syncCurrentUserAndEmployee(session.uid, authRepository.getStoredPassword().toString())
-                    if (employer != null) {
-                        val remoteList = withContext(Dispatchers.IO){
-                            leaveRepository.getLeavesByEmployee(employer.id)
-                        }
-                        _uiState.update {
-                            it.copy(
-                                timeOffs = remoteList,
-                                filteredTimeOffs = remoteList,
-                                error = null
-                            )
-                        }
-                    }else{
-                        _uiState.update {
-                            it.copy(error = "Aucune fiche employé trouvée pour cet utilisateur.")
-                        }
-                    }
-                }else{
-                    _uiState.update { it.copy(isLoading = false, error = "utilisateur non connecter") }
-                }
-            } catch (e: Exception){
                 _uiState.update {
-                    it.copy(isLoading = false, error = e.localizedMessage ?: "Erreur inconnu")
+                    it.copy(
+                        timeOffs = remoteList,
+                        filteredTimeOffs = remoteList,
+                        error = null
+                    )
+                }
+            }else{
+                _uiState.update {
+                    it.copy(error = "Aucune fiche employé trouvée pour cet utilisateur.")
                 }
             }
             _uiState.update {it.copy(isLoading = false) }
-
         }
     }
     fun filteredByStatus(status: String?) {
@@ -92,10 +78,10 @@ class HistoryViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(isRefreshing = true) }
             try {
-                val session = withContext(Dispatchers.IO) { authRepository.getCurrentSession() }
-                if(session != null) {
-                    val freshLeaves = withContext(Dispatchers.IO) {
-                        leaveRepository.getLeavesByEmployee(session.uid)
+                val employer = profileRepository.getCurrentEmployee()
+                if (employer != null) {
+                    val freshLeaves = withContext(Dispatchers.IO){
+                        leaveRepository.getLeavesByEmployee(employer.id)
                     }
                     _uiState.update {
                         it.copy(
@@ -106,16 +92,17 @@ class HistoryViewModel(
                                 freshLeaves
                             },
                             error = null
+
                         )
                     }
                 }
-            }catch (e: Exception){
-                _uiState.update { it.copy(error = "pas de connection") }
-            }finally {
-                _uiState.update { it.copy( isRefreshing = false) }
+            } catch (e: Exception){
+                _uiState.update { it.copy(error = e.toString()) }
+            } finally {
+                _uiState.update { it.copy(isRefreshing = false) }
             }
+
         }
-        loadUserHistory()
     }
 
     fun onEditClick(leave: LeaveDto) {

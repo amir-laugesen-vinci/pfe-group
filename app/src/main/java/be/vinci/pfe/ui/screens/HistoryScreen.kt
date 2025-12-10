@@ -1,5 +1,7 @@
 package be.vinci.pfe.ui.screens
 
+import android.os.Build
+import androidx.annotation.RequiresApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,7 +36,9 @@ import be.vinci.pfe.ui.components.StatusFilterRow
 import be.vinci.pfe.ui.components.TimeOffCard
 import be.vinci.pfe.viewmodel.HistoryViewModel
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Card
@@ -49,6 +53,7 @@ import androidx.compose.ui.window.DialogProperties
 import be.vinci.pfe.ui.components.LeaveModifyPopupContent
 
 
+@RequiresApi(Build.VERSION_CODES.O)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HistoryScreen(
@@ -96,7 +101,7 @@ fun HistoryScreen(
                 .background(Color(0xFFF5F5F5))
         ) {
             Spacer(modifier = Modifier.height(20.dp))
-            // --- Row des filtres ---
+
             StatusFilterRow(
                 selectedStatus = uiState.selectedFilter,
                 onFilterSelected = { status -> viewModel.filteredByStatus(status) },
@@ -104,24 +109,90 @@ fun HistoryScreen(
                 navController = navController,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
             )
-            if (!uiState.isLoading && uiState.error == null) {
-                LazyColumn(
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.fillMaxSize()
+            PullToRefreshBox(
+                isRefreshing = uiState.isRefreshing,
+                onRefresh = { viewModel.refresh() },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f) // Prend tout l'espace restant
+            ) {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
                 ) {
-                    items(items = uiState.filteredTimeOffs) { timeOff ->
-                        TimeOffCard(
-                            leave = timeOff,
-                            onEditClick = { viewModel.onEditClick(timeOff) }
-                        )
+                    when {
+                        // Cas 1 : Chargement initial (pas un refresh)
+                        uiState.isLoading && !uiState.isRefreshing -> {
+                            CircularProgressIndicator()
+                        }
+
+                        // Cas 2 : Erreur
+                        uiState.error != null && uiState.filteredTimeOffs.isEmpty() -> {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .verticalScroll(rememberScrollState())
+                            ) {
+                                Text(
+                                    text = "Oups !",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                                Text(text = uiState.error ?: "Unknow Error")
+                                Button(onClick = { viewModel.loadUserHistory() }, modifier = Modifier.padding(top = 8.dp)) {
+                                    Text("Retry")
+                                }
+                            }
+                        }
+
+                        uiState.filteredTimeOffs.isEmpty() -> {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .verticalScroll(rememberScrollState()),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "Aucune demande trouvée.",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = Color.Gray
+                                )
+                            }
+                        }
+                        else -> {
+                            LazyColumn(
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                                modifier = Modifier.fillMaxSize().align(Alignment.TopStart)
+                            ) {
+                                if (uiState.error != null) {
+                                    item {
+                                        Card(
+                                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+                                            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
+                                        ) {
+                                            Text(
+                                                text = uiState.error ?: "",
+                                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                modifier = Modifier.padding(8.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                                items(items = uiState.filteredTimeOffs) { timeOff ->
+                                    TimeOffCard(
+                                        leave = timeOff,
+                                        onEditClick = { viewModel.onEditClick(timeOff) }
+                                    )
+                                }
+                                item { Spacer(modifier = Modifier.height(80.dp)) }
+                            }
+                        }
                     }
-                    item { Spacer(modifier = Modifier.height(80.dp)) }
                 }
-            } else if (uiState.isLoading) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-            } else {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(uiState.error ?: "Erreur") }
             }
             if (uiState.editingLeave != null) {
                 Dialog(
