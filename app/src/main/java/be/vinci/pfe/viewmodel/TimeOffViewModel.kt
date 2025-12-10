@@ -1,9 +1,7 @@
 package be.vinci.pfe.viewmodel
 
-import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import be.vinci.pfe.model.dto.EmployeeDto
 import be.vinci.pfe.model.dto.LeaveDto
 import be.vinci.pfe.model.dto.LeaveTypeDto
 import be.vinci.pfe.model.dto.SubordinateDto
@@ -36,7 +34,6 @@ class TimeOffViewModel(
 
     private var isInitialized = false
     fun initData(){
-        Log.d("mylog","INITIALISING DATA IN TO VM")
         if (isInitialized) return // Will do once
         isInitialized = true
         viewModelScope.launch {
