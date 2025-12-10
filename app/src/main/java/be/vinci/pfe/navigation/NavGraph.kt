@@ -48,7 +48,8 @@ fun MyNavGraph(
     val sharedHomeViewModel: HomeViewModel = viewModel(
         factory = HomeViewModelFactory(
             leaveRepository = appContainer.leaveRepository,
-            profileRepository = appContainer.profileRepository
+            profileRepository = appContainer.profileRepository,
+            leaveAllocationRepository = appContainer.leaveAllocationRepository
         )
     )
 

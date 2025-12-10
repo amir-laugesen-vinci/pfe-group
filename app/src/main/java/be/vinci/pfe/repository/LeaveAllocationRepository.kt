@@ -5,6 +5,8 @@ import be.vinci.pfe.db.dao.LeaveAllocationDao
 import be.vinci.pfe.db.dao.LeaveDao
 import be.vinci.pfe.db.entity.LeaveAllocationEntity
 import be.vinci.pfe.model.dto.LeaveAllocationDto
+import be.vinci.pfe.model.mapper.toDto
+import be.vinci.pfe.model.mapper.toEntity
 import be.vinci.pfe.network.NetworkMonitor
 import be.vinci.pfe.network.NetworkStatus
 import be.vinci.pfe.service.api.LeaveAllocationApiService
@@ -33,65 +35,47 @@ class LeaveAllocationRepository(
         return session.uid to password
     }
 
+    /**
+     * Force la synchronisation : Récupère les allocations depuis l'API et met à jour la DB locale.
+     * Ne retourne rien, sert juste à rafraîchir le cache.
+     */
+    suspend fun refreshAllocations(employeeId: Int) {
+        if (networkMonitor.currentStatus() != NetworkStatus.AVAILABLE) return
+
+        try {
+            val (uid, password) = requireAuth()
+
+            // Appel API
+            val remoteAllocations = leaveAllocationApiService.getAllocationsByEmployee(
+                uid = uid,
+                password = password,
+                employeeId = employeeId
+            )
+
+            // Mise à jour de la base de données locale
+            saveToLocal(employeeId, remoteAllocations)
+
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+    }
+
     //TODO MAYBE UNUSED BECAUSE OF VIRTUAL REMAINING DAYS AND TOTAL DAYS-> DELETE
     /**
      * Toutes les allocations de congés pour un employé donné.
      */
     suspend fun getAllocationsByEmployee(employeeId: Int): List<LeaveAllocationDto> {
-        val isOnline = networkMonitor.currentStatus() == NetworkStatus.AVAILABLE
-
-        // 1. Si on est en ligne, on essaie de mettre à jour le cache
-        if (isOnline) {
-            try {
-                val (uid, password) = requireAuth()
-                val remoteAllocations = leaveAllocationApiService.getAllocationsByEmployee(
-                    uid = uid,
-                    password = password,
-                    employeeId = employeeId
-                )
-
-                // Sauvegarde en DB
-                saveToLocal(employeeId, remoteAllocations)
-
-                // On retourne les données fraîches
-                return remoteAllocations
-            } catch (e: Exception) {
-                // Si l'API échoue, on continue vers le cache local (fallback)
-                e.printStackTrace()
-            }
-        }
-
-        // 2. Si hors ligne (ou erreur API), on retourne le cache local
         return getFromLocal(employeeId)
     }
     private suspend fun saveToLocal(employeeId: Int, dtos: List<LeaveAllocationDto>) {
-        val entities = dtos.map { dto ->
-            LeaveAllocationEntity(
-                id = dto.id,
-                employeeId = dto.employeeId ?: employeeId,
-                employeeName = dto.employeeName,
-                leaveTypeId = dto.leaveTypeId,
-                leaveTypeName = dto.leaveTypeName,
-                numberOfDays = dto.numberOfDays,
-                state = dto.state
-            )
-        }
+        val entities = dtos.map { it.toEntity() }
+
         leaveAllocationDao.clearAllocationsForEmployee(employeeId)
         leaveAllocationDao.insertAll(entities)
     }
 
     private suspend fun getFromLocal(employeeId: Int): List<LeaveAllocationDto> {
-        return leaveAllocationDao.getAllocationsByEmployee(employeeId).map { entity ->
-            LeaveAllocationDto(
-                id = entity.id,
-                employeeId = entity.employeeId,
-                employeeName = entity.employeeName,
-                leaveTypeId = entity.leaveTypeId,
-                leaveTypeName = entity.leaveTypeName,
-                numberOfDays = entity.numberOfDays,
-                state = entity.state
-            )
-        }
+        return leaveAllocationDao.getAllocationsByEmployee(employeeId).map { it.toDto() }
     }
 
     //TODO MAYBE UNUSED BECAUSE OF VIRTUAL REMAINING DAYS AND TOTAL DAYS-> DELETE

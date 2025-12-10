@@ -18,7 +18,8 @@ class LeaveAllocationApiService(
 
         // Domaine : [["employee_id", "=", employeeId]]
         val domain = listOf(
-            listOf("employee_id", "=", employeeId)
+            listOf("employee_id", "=", employeeId),
+            listOf("state", "=", "validate")
         )
 
         val result = odooClient.searchRead(
@@ -29,9 +30,11 @@ class LeaveAllocationApiService(
             fields = listOf(
                 "id",
                 "employee_id",
-                "holiday_status_id",  // type de congé
-                "number_of_days",     // quantité allouée
-                "state"
+                "holiday_status_id",
+                "number_of_days",
+                "state",
+                "date_from", // Utile pour savoir de quelle année il s'agit
+                "date_to"
             )
         )
 

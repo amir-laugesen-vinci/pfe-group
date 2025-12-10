@@ -10,6 +10,7 @@ import be.vinci.pfe.repository.ProfileRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.threeten.bp.LocalDate
 import org.threeten.bp.format.DateTimeFormatter
@@ -46,14 +47,45 @@ class TimeOffRequestViewModel(
                     return@launch
                 }
 
-                val allocations = leaveAllocationRepository.getAllocationsByEmployee(employee.id)
+                // 1. Rafraîchir les données
+                try {
+                    leaveAllocationRepository.refreshAllocations(employee.id)
+                    leaveRepository.refreshLeaves(employee.id)
+                } catch (e: Exception) {
+                    e.printStackTrace()
+                }
+
+                // 2. Récupérer les données brutes
+                val rawAllocations = leaveAllocationRepository.getAllocationsByEmployee(employee.id)
+                // AJOUT : On récupère aussi les congés pour faire le calcul
+                val leaves = leaveRepository.getLeavesFlow(employee.id).first()
+
+                // 3. CALCUL DU SOLDE RÉEL (Total - Pris)
+                val calculatedAllocations = rawAllocations
+                    // Filtre 1 : Uniquement les allocations validées
+                    .filter { it.state == "validate" || it.state == "validate1" }
+                    .map { allocation ->
+                        // On calcule combien de jours ont été pris sur ce type d'allocation
+                        val daysTaken = leaves
+                            .filter { leave ->
+                                leave.typeId == allocation.leaveTypeId &&
+                                        (leave.state == "confirm" || leave.state == "validate" || leave.state == "validate1")
+                            }
+                            .sumOf { it.numberOfDays ?: 0.0 }
+
+                        val total = allocation.numberOfDays ?: 0.0
+                        val remaining = total - daysTaken
+                        allocation.copy(numberOfDays = remaining)
+                    }
+                    .filter { (it.numberOfDays ?: 0.0) > 0.0 }
 
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
                     currentEmployee = employee,
-                    leaveAllocations = allocations,
-                    selectedAllocation = allocations.firstOrNull()
+                    leaveAllocations = calculatedAllocations,
+                    selectedAllocation = calculatedAllocations.firstOrNull()
                 )
+
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(isLoading = false, error = e.message ?: "Erreur inconnue")
             }

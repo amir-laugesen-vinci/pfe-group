@@ -9,6 +9,8 @@ import kotlinx.coroutines.launch
 import be.vinci.pfe.model.dto.Allocation
 import be.vinci.pfe.model.dto.LeaveDto
 import be.vinci.pfe.model.dto.EmployeeDto
+import be.vinci.pfe.model.dto.LeaveAllocationDto
+import be.vinci.pfe.repository.LeaveAllocationRepository
 import be.vinci.pfe.repository.LeaveRepository
 import be.vinci.pfe.repository.ProfileRepository
 import org.threeten.bp.LocalDate
@@ -16,7 +18,8 @@ import org.threeten.bp.format.DateTimeFormatter
 
 class HomeViewModel(
     private val leaveRepository: LeaveRepository,
-    private val profileRepository: ProfileRepository
+    private val profileRepository: ProfileRepository,
+    private val leaveAllocationRepository: LeaveAllocationRepository
 ) : ViewModel() {
 
     // --- Structures de données ---
@@ -28,14 +31,13 @@ class HomeViewModel(
     // --- ÉTATS UI ---
     private val _allocations = MutableStateFlow<List<Allocation>>(emptyList())
     val allocations = _allocations.asStateFlow()
-
+    private var rawAllocations: List<LeaveAllocationDto> = emptyList()
     private val _timeOffs = MutableStateFlow<List<LeaveDto>>(emptyList())
     val timeOffs = _timeOffs.asStateFlow()
 
     private val _teamMembers = MutableStateFlow<List<EmployeeDto>>(emptyList())
     val teamMembers = _teamMembers.asStateFlow()
 
-    // Pour la vue Planning : Liste des employés avec leurs congés
     private val _teamSchedules = MutableStateFlow<List<EmployeeSchedule>>(emptyList())
     val teamSchedules = _teamSchedules.asStateFlow()
 
@@ -59,6 +61,17 @@ class HomeViewModel(
             if (employee == null) {
                 _errorMessage.value = "Employé non connecté"
                 return@launch
+            }
+            launch {
+                try {
+                    // Refresh (API -> DB)
+                    leaveAllocationRepository.refreshAllocations(employee.id)
+                    // Lecture (DB -> RAM)
+                    rawAllocations = leaveAllocationRepository.getAllocationsByEmployee(employee.id)
+                    _allocations.value = calculateRealAllocations(_timeOffs.value, rawAllocations)
+                } catch (e: Exception) {
+                    Log.e("HomeVM", "Erreur chargement allocations", e)
+                }
             }
 
             // Écoute continue des congés (Flow)
@@ -106,13 +119,15 @@ class HomeViewModel(
         val today = LocalDate.now()
         val formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
 
-        // Filtrage et Tri
+        _allocations.value = calculateRealAllocations(leavesListDto, rawAllocations)
+
+        // 2. ENSUITE, on filtre pour l'affichage de la liste "Recent Requests" (Futur uniquement)
         val filteredAndSortedLeaves = leavesListDto
             .filter { leave ->
                 try {
                     if (leave.dateTo != null) {
                         val endDate = LocalDate.parse(leave.dateTo, formatter)
-                        !endDate.isBefore(today) // Garde si Date Fin >= Aujourd'hui
+                        !endDate.isBefore(today) // On garde uniquement ce qui n'est pas fini
                     } else {
                         false
                     }
@@ -128,26 +143,46 @@ class HomeViewModel(
                 }
             }
 
-
         _timeOffs.value = filteredAndSortedLeaves
         _errorMessage.value = null
-        _allocations.value = extractAllocations(leavesListDto)
     }
-    private fun extractAllocations(leaves: List<LeaveDto>): List<Allocation> {
-        return leaves
-            .filter { it.typeName != null }
-            .groupBy { it.typeName }
-            .map { (type, list) ->
-                var tot: Int = list.first().totalAlloc
-                if (tot == 0) {
-                    tot = list.first().numberOfDays?.toInt() ?: 0
+    private fun calculateRealAllocations(
+        leaves: List<LeaveDto>,
+        allocations: List<LeaveAllocationDto>
+    ): List<Allocation> {
+
+        // 1. Filtrer les allocations valides uniquement
+        val validAllocations = allocations.filter {
+            // Garder uniquement 'validate' et ceux qui ont des jours > 0
+            (it.state == "validate" || it.state == "validate1") && (it.numberOfDays ?: 0.0) > 0.0
+        }
+
+        // Si aucune allocation, on retourne vide (ou une liste par défaut si vous préférez)
+        if (validAllocations.isEmpty()) return emptyList()
+
+        // 2. Pour chaque allocation, calculer ce qui a été consommé
+        return validAllocations.map { allocation ->
+            val typeId = allocation.leaveTypeId
+
+            // Somme des jours pris pour ce type spécifique
+            val daysTaken = leaves
+                .filter { leave ->
+                    leave.typeId == typeId &&
+                            // On compte tout sauf les refusés/annulés
+                            (leave.state == "confirm" || leave.state == "validate" || leave.state == "validate1")
                 }
-                Allocation(
-                    type!!,
-                    list.first().remainingAlloc,
-                    tot
-                )
-            }
+                .sumOf { it.numberOfDays ?: 0.0 }
+
+            val total = allocation.numberOfDays ?: 0.0
+            val remaining = total - daysTaken
+
+            // Mapping vers votre objet UI 'Allocation'
+            Allocation(
+                type = allocation.leaveTypeName ?: "Autre",
+                remaining = remaining,
+                total = total
+            )
+        }
     }
     /**
      * Charge les congés de toute l'équipe pour la vue Planning.
@@ -207,4 +242,4 @@ class HomeViewModel(
             _timeOffs.value = emptyList()
         }
     }
-    }
+}
