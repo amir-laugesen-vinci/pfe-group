@@ -265,7 +265,9 @@ class LeaveApiService(
         typeId: Int,
         dateFrom: String,   // ex: "2025-12-10"
         dateTo: String,     // ex: "2025-12-12"
-        name: String        // titre / description
+        name: String,
+        isHalfDay: Boolean,
+        halfDayPeriod: String?
     ): Int {
         val values = mapOf(
             "employee_id" to employeeId,

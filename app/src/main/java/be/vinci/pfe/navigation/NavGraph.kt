@@ -45,7 +45,8 @@ fun MyNavGraph(
     val sharedHomeViewModel: HomeViewModel = viewModel(
         factory = HomeViewModelFactory(
             leaveRepository = appContainer.leaveRepository,
-            profileRepository = appContainer.profileRepository
+            profileRepository = appContainer.profileRepository,
+            leaveAllocationRepository = appContainer.leaveAllocationRepository
         )
     )
 
@@ -80,7 +81,8 @@ fun MyNavGraph(
             val factory = TimeOffRequestViewModelFactory(
                 leaveRepository = appContainer.leaveRepository,
                 leaveAllocationRepository = appContainer.leaveAllocationRepository,
-                profileRepository = appContainer.profileRepository
+                profileRepository = appContainer.profileRepository,
+                leaveTypeRepository = appContainer.leaveTypeRepository
             )
             val timeOffRequestViewModel: TimeOffRequestViewModel = viewModel(factory = factory)
             TimeOffRequestScreen(

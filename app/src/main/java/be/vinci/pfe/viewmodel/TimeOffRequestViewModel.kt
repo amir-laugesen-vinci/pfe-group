@@ -4,20 +4,25 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import be.vinci.pfe.model.dto.EmployeeDto
 import be.vinci.pfe.model.dto.LeaveAllocationDto
+import be.vinci.pfe.model.dto.LeaveTypeDto
 import be.vinci.pfe.repository.LeaveAllocationRepository
 import be.vinci.pfe.repository.LeaveRepository
+import be.vinci.pfe.repository.LeaveTypeRepository
 import be.vinci.pfe.repository.ProfileRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.threeten.bp.LocalDate
 import org.threeten.bp.format.DateTimeFormatter
 
 data class TimeOffRequestUiState(
     val currentEmployee: EmployeeDto? = null,
-    val leaveAllocations: List<LeaveAllocationDto> = emptyList(),
+    val leaveAllocations: List<LeaveAllocationDto> = emptyList(), // Liste consolidée par TYPE
+    val allLeaveTypes: Map<Int, LeaveTypeDto> = emptyMap(),
     val selectedAllocation: LeaveAllocationDto? = null,
+    val selectedLeaveType: LeaveTypeDto? = null,
     val isLoading: Boolean = false,
     val error: String? = null,
     val isSuccess: Boolean = false
@@ -26,7 +31,8 @@ data class TimeOffRequestUiState(
 class TimeOffRequestViewModel(
     private val leaveAllocationRepository: LeaveAllocationRepository,
     private val leaveRepository: LeaveRepository,
-    private val profileRepository: ProfileRepository
+    private val profileRepository: ProfileRepository,
+    private val leaveTypeRepository: LeaveTypeRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(TimeOffRequestUiState())
@@ -46,14 +52,80 @@ class TimeOffRequestViewModel(
                     return@launch
                 }
 
-                val allocations = leaveAllocationRepository.getAllocationsByEmployee(employee.id)
+                // 1. Rafraîchissement
+                try {
+                    leaveAllocationRepository.refreshAllocations(employee.id)
+                    leaveRepository.refreshLeaves(employee.id)
+                    leaveTypeRepository.getAllLeaveTypes()
+                } catch (e: Exception) {
+                    e.printStackTrace()
+                }
+
+                // 2. Récupération des données brutes
+                val rawAllocations = leaveAllocationRepository.getAllocationsByEmployee(employee.id)
+                val leaves = leaveRepository.getLeavesFlow(employee.id).first()
+                val allTypesList = leaveTypeRepository.getAllLeaveTypes() // Tous les types possibles
+                val allTypesMap = allTypesList.associateBy { it.id }
+
+                // 3. Calcul du solde pour chaque allocation existante
+                val activeAllocations = rawAllocations
+                    .filter { it.state == "validate" || it.state == "validate1" }
+                    .map { allocation ->
+                        val daysTaken = leaves
+                            .filter { leave ->
+                                leave.typeId == allocation.leaveTypeId &&
+                                        (leave.state == "confirm" || leave.state == "validate" || leave.state == "validate1")
+                            }
+                            .sumOf { it.numberOfDays ?: 0.0 }
+
+                        val total = allocation.numberOfDays ?: 0.0
+                        val remaining = total - daysTaken
+
+                        allocation.copy(numberOfDays = remaining)
+                    }
+
+                // 4. CONSTRUCTION DE LA LISTE FINALE (Basée sur les TYPES)
+                // Pour chaque type de congé existant dans le système...
+                val consolidatedList = allTypesList.map { type ->
+                    // On cherche toutes les allocations liées à ce type
+                    val linkedAllocations = activeAllocations.filter { it.leaveTypeId == type.id }
+
+                    // On somme les soldes (ex: Solde 2023 + Solde 2024)
+                    val totalRemaining = linkedAllocations.sumOf { it.numberOfDays ?: 0.0 }
+
+                    // On crée un objet "virtuel" pour l'affichage
+                    // On prend l'ID de la première allocation trouvée, ou 0 si aucune
+                    val baseId = linkedAllocations.firstOrNull()?.id ?: 0
+
+                    LeaveAllocationDto(
+                        id = baseId,
+                        employeeId = employee.id,
+                        employeeName = employee.name,
+                        leaveTypeId = type.id,
+                        leaveTypeName = type.name,
+                        numberOfDays = totalRemaining, // Solde total combiné
+                        state = "virtual"
+                    )
+                }
+
+                // 5. Sélection par défaut
+                // On essaie de prendre le premier qui a un solde positif, sinon le premier tout court
+                val initialAllocation = consolidatedList.firstOrNull { (it.numberOfDays ?: 0.0) > 0 }
+                    ?: consolidatedList.firstOrNull()
+
+                val initialLeaveType = if (initialAllocation?.leaveTypeId != null) {
+                    allTypesMap[initialAllocation.leaveTypeId]
+                } else null
 
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
                     currentEmployee = employee,
-                    leaveAllocations = allocations,
-                    selectedAllocation = allocations.firstOrNull()
+                    leaveAllocations = consolidatedList, // Contient TOUS les types
+                    allLeaveTypes = allTypesMap,
+                    selectedAllocation = initialAllocation,
+                    selectedLeaveType = initialLeaveType
                 )
+
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(isLoading = false, error = e.message ?: "Erreur inconnue")
             }
@@ -61,10 +133,25 @@ class TimeOffRequestViewModel(
     }
 
     fun onAllocationSelected(allocation: LeaveAllocationDto) {
-        _uiState.value = _uiState.value.copy(selectedAllocation = allocation)
+        val currentState = _uiState.value
+        val associatedType = if (allocation.leaveTypeId != null) {
+            currentState.allLeaveTypes[allocation.leaveTypeId]
+        } else null
+
+        _uiState.value = currentState.copy(
+            selectedAllocation = allocation,
+            selectedLeaveType = associatedType
+        )
     }
 
-    fun submitRequest(startDate: LocalDate, endDate: LocalDate, description: String) {
+    // ... (submitRequest reste inchangé) ...
+    fun submitRequest(
+        startDate: LocalDate,
+        endDate: LocalDate,
+        description: String,
+        isHalfDay: Boolean,
+        halfDayPeriod: String?
+    ) {
         val currentState = _uiState.value
         val employee = currentState.currentEmployee ?: return
         val allocation = currentState.selectedAllocation ?: return
@@ -74,12 +161,19 @@ class TimeOffRequestViewModel(
             try {
                 val formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
 
+                // On appelle le repository avec les nouveaux paramètres
                 leaveRepository.createLeave(
                     employeeId = employee.id,
                     typeId = allocation.leaveTypeId ?: error("Type de congé invalide"),
+                    typeName = allocation.leaveTypeName
+                        ?: currentState.selectedLeaveType?.name
+                        ?: "Congé",
                     dateFrom = startDate.format(formatter),
                     dateTo = endDate.format(formatter),
-                    name = description.ifBlank { "Demande de congé" }
+                    name = description.ifBlank { "Demande de congé" },
+                    // Assurez-vous d'avoir mis à jour votre LeaveRepository pour accepter ces arguments !
+                    isHalfDay = isHalfDay,
+                    halfDayPeriod = halfDayPeriod
                 )
 
                 _uiState.value = currentState.copy(isLoading = false, isSuccess = true)

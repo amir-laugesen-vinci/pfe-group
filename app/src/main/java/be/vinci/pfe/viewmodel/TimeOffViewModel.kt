@@ -107,7 +107,8 @@ class TimeOffViewModel(
     ): Boolean {
         return try {
             _loading.value = true
-            leaveRepository.createLeave(employeeId, typeId, startDate, endDate, title)
+            val typeName = _leaveTypes.value.find { it.id == typeId }?.name ?: "Congé assigné"
+            leaveRepository.createLeave(employeeId, typeId, startDate, endDate, title, typeName)
             loadAllData()
             true
         } catch (e: Exception) {
