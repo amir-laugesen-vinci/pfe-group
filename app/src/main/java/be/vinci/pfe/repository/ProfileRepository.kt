@@ -128,6 +128,28 @@ class ProfileRepository(
         return employeeDao.getByUserId(userId?: -1)
     }
 
+    suspend fun getAllSubordinates(): List<SubordinateDto> {
+        val session = authRepository.getCurrentSession() ?: error("User not found in local memory")
+        val password = authRepository.getStoredPassword() ?: error("Password not found in local memory")
+
+        val isOnline = networkMonitor.currentStatus() == NetworkStatus.AVAILABLE
+        var resp: List<SubordinateDto>
+
+        if (isOnline) {
+            resp = employeeApiService.fetchAllSubordinates(session.uid, password)
+
+            subordinateDao.insertOrUpdate(resp.map{
+                SubordinateEntity(
+                    employeeId = it.employeeId,
+                    name = it.name,
+                    jobTitle = it.jobTitle
+                )
+            })
+        } else {
+            resp = subordinateDao.getSubordinates()
+        }
+        return resp
+    }
     suspend fun getMySubordinates(): List<SubordinateDto> {
         val session = authRepository.getCurrentSession() ?: error("User not found in local memory")
         val password = authRepository.getStoredPassword() ?: error("Password not found in local memory")

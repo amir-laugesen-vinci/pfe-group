@@ -20,10 +20,10 @@ fun LeaveDto.toEntity() = LeaveEntity(
     name = name,
     department = department,
     totalAlloc = totalAlloc,
-    remainingAlloc = remainingAlloc,
-    canValidate = canValidate,
+    canApprove = canApprove,
     canRefuse = canRefuse,
-    canApprove = canApprove
+    canValidate = canValidate,
+    remainingAlloc = remainingAlloc,
 )
 
 // Entity -> DTO
