@@ -19,18 +19,21 @@ class ProfileApiService(
             password = password,
             model = "res.users",
             domain = listOf(listOf("id", "=", uid)),
-            fields = listOf("id", "name", "login", "partner_id", "employee_id")
+            fields = listOf("id", "name", "login", "partner_id", "employee_id", "all_group_ids")
         )
 
         val raw = result.firstOrNull()
             ?: error("User with id $uid not found in Odoo")
+
+        val gIds = raw["all_group_ids"] as Array<*>
 
         return UserDto(
             id = raw.int("id")!!,
             name = raw.string("name") ?: "",
             login = raw.string("login") ?: "",
             partnerId = raw.m2oId("partner_id"),
-            employeeId = raw.m2oId("employee_id")
+            employeeId = raw.m2oId("employee_id"),
+            allGroupIds = gIds.toList().filterIsInstance<Int>()
         )
     }
 
@@ -60,7 +63,8 @@ class ProfileApiService(
                 "user_id",
                 "parent_id",      // ✅ manager (m2o) = parent_id
                 "department_id",   // ✅ département (m2o)
-                "child_ids"
+                "child_ids",
+                "leave_manager_id"
             )
         )
 
@@ -83,7 +87,9 @@ class ProfileApiService(
             department = raw.m2oName("department_id"),
             jobId = raw.m2oId("job_id"),
             jobTitle = raw.m2oName("job_id"),
-            isManager = firstChild != null
+            isManager = firstChild != null,
+            leaveManagerId = raw.m2oId("leave_manager_id") ?: -1,
+            role = null
         )
     }
 
@@ -131,7 +137,9 @@ class ProfileApiService(
                 userId = raw.m2oId("user_id"),
                 jobId = raw.m2oId("job_id"),
                 jobTitle = raw.m2oName("job_id"),
-                isManager = firstChild != null
+                isManager = firstChild != null,
+                leaveManagerId = raw.m2oId("leave_manager_id") ?: -1,
+                role = null
             )
         }
     }

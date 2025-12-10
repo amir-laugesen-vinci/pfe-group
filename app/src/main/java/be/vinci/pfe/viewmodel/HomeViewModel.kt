@@ -9,6 +9,7 @@ import kotlinx.coroutines.launch
 import be.vinci.pfe.model.dto.Allocation
 import be.vinci.pfe.model.dto.LeaveDto
 import be.vinci.pfe.model.dto.EmployeeDto
+import be.vinci.pfe.model.enums.Role
 import be.vinci.pfe.repository.LeaveRepository
 import be.vinci.pfe.repository.ProfileRepository
 import org.threeten.bp.LocalDate
@@ -91,7 +92,9 @@ class HomeViewModel(
                                 imageBase64 = null,
                                 userId = null,
                                 jobId = null,
-                                isManager = true
+                                isManager = true,
+                                leaveManagerId = 0,
+                                role = Role.EMPLOYEE // PAR DEFAUT CAR PAS IMPORTANT
                             )
                         }
                     }

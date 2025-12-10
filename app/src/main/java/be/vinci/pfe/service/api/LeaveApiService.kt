@@ -31,7 +31,10 @@ class LeaveApiService(
                 "request_date_to",
                 "number_of_days",
                 "max_leaves",
-                "virtual_remaining_leaves"
+                "virtual_remaining_leaves",
+                "can_validate",
+                "can_refuse",
+                "can_approve"
             )
         )
 
@@ -49,7 +52,10 @@ class LeaveApiService(
                 numberOfDays = raw.double("number_of_days"),
                 department = raw.string("department"),
                 totalAlloc = raw.int("max_leaves") ?: 0,
-                remainingAlloc = raw.int("virtual_remaining_leaves") ?: 0
+                remainingAlloc = raw.int("virtual_remaining_leaves") ?: 0,
+                canApprove = raw["can_approve"] as Boolean,
+                canRefuse = raw["can_refuse"] as Boolean,
+                canValidate = raw["can_validate"] as Boolean
             )
         }
     }
@@ -83,7 +89,10 @@ class LeaveApiService(
                 "request_date_to",
                 "number_of_days",
                 "max_leaves",
-                "virtual_remaining_leaves"
+                "virtual_remaining_leaves",
+                "can_validate",
+                "can_refuse",
+                "can_approve"
             )
         )
 
@@ -101,7 +110,10 @@ class LeaveApiService(
                 numberOfDays = raw.double("number_of_days"),
                 department = raw.string("department"),
                 totalAlloc = raw.int("max_leaves") ?: 0,
-                remainingAlloc = raw.int("virtual_remaining_leaves") ?: 0
+                remainingAlloc = raw.int("virtual_remaining_leaves") ?: 0,
+                canApprove = raw["can_approve"] as Boolean,
+                canRefuse = raw["can_refuse"] as Boolean,
+                canValidate = raw["can_validate"] as Boolean
             )
         }
     }
@@ -133,7 +145,10 @@ class LeaveApiService(
                 "request_date_to",
                 "number_of_days",
                 "max_leaves",
-                "virtual_remaining_leaves"
+                "virtual_remaining_leaves",
+                "can_validate",
+                "can_refuse",
+                "can_approve"
             )
         )
 
@@ -152,7 +167,10 @@ class LeaveApiService(
             numberOfDays = raw.double("number_of_days"),
             department = raw.string("department"),
             totalAlloc = raw.int("max_leaves") ?: 0,
-            remainingAlloc = raw.int("virtual_remaining_leaves") ?: 0
+            remainingAlloc = raw.int("virtual_remaining_leaves") ?: 0,
+            canApprove = raw["can_approve"] as Boolean,
+            canRefuse = raw["can_refuse"] as Boolean,
+            canValidate = raw["can_validate"] as Boolean
         )
     }
 

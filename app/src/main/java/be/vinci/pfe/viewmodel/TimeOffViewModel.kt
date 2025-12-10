@@ -2,9 +2,9 @@ package be.vinci.pfe.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import be.vinci.pfe.model.dto.EmployeeDto
 import be.vinci.pfe.model.dto.LeaveDto
 import be.vinci.pfe.model.dto.LeaveTypeDto
+import be.vinci.pfe.model.dto.SubordinateDto
 import be.vinci.pfe.repository.LeaveRepository
 import be.vinci.pfe.repository.LeaveTypeRepository
 import be.vinci.pfe.repository.ProfileRepository
@@ -17,12 +17,11 @@ class TimeOffViewModel(
     private val profileRepository: ProfileRepository,
     private val leaveTypeRepository: LeaveTypeRepository
 ) : ViewModel() {
-
     private val _timeOffs = MutableStateFlow<List<LeaveDto>>(emptyList())
     val timeOffs: StateFlow<List<LeaveDto>> = _timeOffs
 
-    private val _employees = MutableStateFlow<List<EmployeeDto>>(emptyList())
-    val employees: StateFlow<List<EmployeeDto>> = _employees
+    private val _employees = MutableStateFlow<List<SubordinateDto>>(emptyList())
+    val employees: StateFlow<List<SubordinateDto>> = _employees
 
     private val _leaveTypes = MutableStateFlow<List<LeaveTypeDto>>(emptyList())
     val leaveTypes: StateFlow<List<LeaveTypeDto>> = _leaveTypes
@@ -33,11 +32,20 @@ class TimeOffViewModel(
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error
 
-    init {
+    private var isInitialized = false
+    fun initData(){
+        if (isInitialized) return // Will do once
+        isInitialized = true
         viewModelScope.launch {
             loadAllData()
         }
     }
+
+//    init {
+//        viewModelScope.launch {
+//            loadAllData()
+//        }
+//    }
 
     fun clearError() {
         _error.value = null
@@ -47,7 +55,7 @@ class TimeOffViewModel(
         try {
             _loading.value = true
 
-            val employeesResult = profileRepository.getAllEmployees()
+            val employeesResult = profileRepository.getAllSubordinates()
             val typesResult = leaveTypeRepository.getAllLeaveTypes()
             val timeOffsResult = leaveRepository.getAllLeaves()
 
