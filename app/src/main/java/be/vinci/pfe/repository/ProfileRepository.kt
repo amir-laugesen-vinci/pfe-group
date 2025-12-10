@@ -145,29 +145,4 @@ class ProfileRepository(
 
     fun observeUserById(id: Int) = userDao.observeById(id).map { it?.toDto() }
 
-    suspend fun getEmployeeByUserId(userId: Int): EmployeeDto? {
-        // 1. Essayer de récupérer en local via le DAO
-        // (Assure-toi que ton EmployeeDao a bien une méthode getByUserId)
-        val localEntity = employeeDao.getById(userId)
-        if (localEntity != null) {
-            return localEntity.toDto()
-        }
-
-        val password = authRepository.getStoredPassword()
-
-        if (password != null) {
-            try {
-                val remoteEmployee = profileApiService.getEmployeeForCurrentUser(userId, password)
-
-                if (remoteEmployee != null) {
-                    employeeDao.insertOrUpdate(remoteEmployee.toEntity())
-                    return remoteEmployee
-                }
-            } catch (e: Exception) {
-                e.printStackTrace()
-            }
-        }
-
-        return null
-    }
 }
