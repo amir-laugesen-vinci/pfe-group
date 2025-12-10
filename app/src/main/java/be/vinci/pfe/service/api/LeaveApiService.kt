@@ -197,6 +197,22 @@ class LeaveApiService(
         return (result as? Boolean) ?: true
     }
 
+    suspend fun validateLeave(
+        uid: Int,
+        password: String,
+        leaveId: Int
+    ): Boolean {
+        val result = odooClient.callMethod(
+            uid = uid,
+            password = password,
+            model = "hr.leave",
+            method = "action_validate",
+            args = listOf(listOf(leaveId))
+        )
+
+        return (result as? Boolean) ?: true
+    }
+
     /**
      * Refuse un congé (hr.leave.action_refuse).
      */

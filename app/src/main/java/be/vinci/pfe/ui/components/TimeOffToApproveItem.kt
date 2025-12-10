@@ -30,8 +30,18 @@ fun TimeOffToApproveItem(
         else -> Color.Gray
     }
 
+    val statusText = when (timeOff.state) {
+        "confirm" -> "En attente"
+        "validate1" -> "Approuvé partiellement"
+        "validate" -> "Approuvé"
+        "refuse" -> "Refusé"
+        else -> "En attente"
+    }
+
     val statusColor = when (timeOff.state) {
-        "validate", "confirm" -> Color(0xFF4CAF50)
+        "confirm" -> Color(0xFFFF9800)
+        "validate1" -> Color(0xFFFFC107)
+        "validate" -> Color(0xFF4CAF50)
         "refuse" -> Color(0xFFF44336)
         else -> Color(0xFFFF9800)
     }
@@ -79,11 +89,7 @@ fun TimeOffToApproveItem(
                 }
 
                 Text(
-                    text = when (timeOff.state) {
-                        "validate", "confirm" -> "Approuvé"
-                        "refuse" -> "Refusé"
-                        else -> "En attente"
-                    },
+                    text = statusText,
                     color = statusColor,
                     fontWeight = FontWeight.Bold
                 )
