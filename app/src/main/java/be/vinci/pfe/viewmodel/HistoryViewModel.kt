@@ -1,5 +1,6 @@
 package be.vinci.pfe.viewmodel
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import be.vinci.pfe.model.dto.LeaveDto
@@ -7,6 +8,7 @@ import be.vinci.pfe.model.states.HistoryState
 import be.vinci.pfe.repository.AuthRepository
 import be.vinci.pfe.repository.LeaveRepository
 import be.vinci.pfe.repository.ProfileRepository
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -105,6 +107,7 @@ class HistoryViewModel(
     }
 
     fun onEditClick(leave: LeaveDto) {
+        Log.d("mylog", "ON EDIT CLICKED FOR ${leave.name} ${leave.id}")
         val startDate = try {
             leave.dateFrom?.let { LocalDate.parse(it).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli() }
         } catch (e: Exception) { null }
@@ -112,7 +115,7 @@ class HistoryViewModel(
         val endDate = try {
             leave.dateTo?.let { LocalDate.parse(it).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli() }
         } catch (e: Exception) { null }
-
+        Log.d("mylog", "DATES ${startDate} ${endDate}")
         _uiState.update {
             it.copy(
                 editingLeave = leave,
@@ -123,6 +126,7 @@ class HistoryViewModel(
                 isModSuccess = false
             )
         }
+        Log.d("mylog", "STATES UPDATED")
     }
 
     fun onDatesChanged(start: Long?, end: Long?) {
@@ -148,11 +152,18 @@ class HistoryViewModel(
             _uiState.update { it.copy(isModLoading = true, modError = null) }
             try {
                 val formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
-                val newStartStr = Instant.ofEpochMilli(startMillis).atZone(ZoneOffset.UTC).format(formatter)
-                val newEndStr = Instant.ofEpochMilli(endMillis).atZone(ZoneOffset.UTC).format(formatter)
+                val newStartStr =
+                    Instant.ofEpochMilli(startMillis).atZone(ZoneOffset.UTC).format(formatter)
+                val newEndStr =
+                    Instant.ofEpochMilli(endMillis).atZone(ZoneOffset.UTC).format(formatter)
 
                 if (LocalDate.parse(newStartStr).isBefore(LocalDate.now())) {
-                    _uiState.update { it.copy(isModLoading = false, modError = "Impossible de modifier vers le passé.") }
+                    _uiState.update {
+                        it.copy(
+                            isModLoading = false,
+                            modError = "Impossible de modifier vers le passé."
+                        )
+                    }
                     return@launch
                 }
                 val success = withContext(Dispatchers.IO) {
@@ -163,16 +174,27 @@ class HistoryViewModel(
                 }
 
                 if (success) {
-                    _uiState.update { it.copy(isModLoading = false, isModSuccess = true, editingLeave = null) }
-                    loadUserHistory() // Recharger la liste pour voir les changements
+                    _uiState.update {
+                        it.copy(
+                            isModLoading = false,
+                            isModSuccess = true,
+                            editingLeave = null
+                        )
+                    }
+                    refresh() // Recharger la liste pour voir les changements
                 } else {
-                    _uiState.update { it.copy(isModLoading = false, modError = "Erreur lors de la sauvegarde API.") }
+                    _uiState.update {
+                        it.copy(
+                            isModLoading = false,
+                            modError = "Erreur lors de la sauvegarde API."
+                        )
+                    }
                 }
             } catch (e: Exception) {
                 _uiState.update { it.copy(isModLoading = false, modError = e.localizedMessage) }
             }
         }
-        }
+    }
 
     // Fonction utilitaire pour appliquer le filtre proprement
     private fun applyFilter(list: List<LeaveDto>, status: String?): List<LeaveDto> {

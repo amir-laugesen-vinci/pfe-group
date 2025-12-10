@@ -51,7 +51,6 @@ fun TimeOffCard (
     leave: LeaveDto,
     onEditClick:() -> Unit
 ){
-
     var showMotif by remember { mutableStateOf(false) }
 
     val leaveDate = if (leave.dateTo != null) LocalDate.parse(leave.dateTo) else LocalDate.MAX

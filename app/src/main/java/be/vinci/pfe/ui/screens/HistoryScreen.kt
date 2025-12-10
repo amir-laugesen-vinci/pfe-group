@@ -34,18 +34,28 @@ import be.vinci.pfe.ui.components.StatusFilterRow
 import be.vinci.pfe.ui.components.TimeOffCard
 import be.vinci.pfe.viewmodel.HistoryViewModel
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import be.vinci.pfe.ui.components.LeaveModifyPopupContent
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HistoryScreen(
     navController: NavController,
     viewModel: HistoryViewModel = viewModel(),
-){
+) {
     val uiState by viewModel.uiState.collectAsState()
     val cardGradient = Brush.verticalGradient(
         colors = listOf(
@@ -61,7 +71,13 @@ fun HistoryScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    Text("My Time Off", fontWeight = FontWeight.Bold, fontSize = 32.sp, color = Color.DarkGray) },
+                    Text(
+                        "My Time Off",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 32.sp,
+                        color = Color.DarkGray
+                    )
+                },
                 actions = {
                     IconButton(onClick = { navController.popBackStack() }) {
                         Icon(
@@ -91,7 +107,7 @@ fun HistoryScreen(
             StatusFilterRow(
                 selectedStatus = uiState.selectedFilter,
                 onFilterSelected = { status -> viewModel.filteredByStatus(status) },
-                onClearFilter = { viewModel.clearFilter()},
+                onClearFilter = { viewModel.clearFilter() },
                 navController = navController,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
             )
@@ -127,7 +143,10 @@ fun HistoryScreen(
                                     color = MaterialTheme.colorScheme.error
                                 )
                                 Text(text = uiState.error ?: "Unknow Error")
-                                Button(onClick = { viewModel.refresh() }, modifier = Modifier.padding(top = 8.dp)) {
+                                Button(
+                                    onClick = { viewModel.refresh() },
+                                    modifier = Modifier.padding(top = 8.dp)
+                                ) {
                                     Text("Retry")
                                 }
                             }
@@ -147,17 +166,22 @@ fun HistoryScreen(
                                 )
                             }
                         }
+
                         else -> {
                             LazyColumn(
                                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                                 verticalArrangement = Arrangement.spacedBy(12.dp),
-                                modifier = Modifier.fillMaxSize().align(Alignment.TopStart)
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .align(Alignment.TopStart)
                             ) {
                                 if (uiState.error != null) {
                                     item {
                                         Card(
                                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
-                                            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(bottom = 8.dp)
                                         ) {
                                             Text(
                                                 text = uiState.error ?: "",
@@ -179,8 +203,32 @@ fun HistoryScreen(
                         }
                     }
                 }
-            }}
-
+            }
+            if (uiState.editingLeave != null) {
+            Dialog(
+                onDismissRequest = { viewModel.dismissPopup() },
+                properties = DialogProperties(usePlatformDefaultWidth = false)
+            ) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(0.9f).padding(16.dp),
+                    shape = RoundedCornerShape(24.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    elevation = CardDefaults.cardElevation(8.dp)
+                ) {
+                    LeaveModifyPopupContent(
+                        leave = uiState.editingLeave!!,
+                        startDate = uiState.modStartDate,
+                        endDate = uiState.modEndDate,
+                        isLoading = uiState.isModLoading,
+                        error = uiState.modError,
+                        onDatesChanged = { start, end -> viewModel.onDatesChanged(start, end) },
+                        onSave = { viewModel.saveModification() },
+                        onDismiss = { viewModel.dismissPopup() }
+                    )
+                }
+            }
         }
+        }
+
     }
 }
