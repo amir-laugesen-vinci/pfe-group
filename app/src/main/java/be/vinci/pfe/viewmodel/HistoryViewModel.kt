@@ -7,7 +7,6 @@ import be.vinci.pfe.model.states.HistoryState
 import be.vinci.pfe.repository.AuthRepository
 import be.vinci.pfe.repository.LeaveRepository
 import be.vinci.pfe.repository.ProfileRepository
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -24,47 +23,56 @@ import org.threeten.bp.format.DateTimeFormatter
 class HistoryViewModel(
     private val leaveRepository: LeaveRepository,
     private val profileRepository: ProfileRepository
-): ViewModel(
-) {
+) : ViewModel() {
+
     private val _uiState = MutableStateFlow(HistoryState())
     val uiState: StateFlow<HistoryState> = _uiState.asStateFlow()
 
     init {
-        loadUserHistory()
+        // Dès l'init, on commence à observer la DB locale
+        observeLocalLeaves()
     }
 
-    fun loadUserHistory(){
-        viewModelScope.launch { _uiState.update { it.copy(isLoading = true, error = null) }
-            val employer = profileRepository.getCurrentEmployee()
-            if (employer != null) {
-                val remoteList = withContext(Dispatchers.IO){
-                    leaveRepository.getLeavesByEmployee(employer.id)
-                }
-                _uiState.update {
-                    it.copy(
-                        timeOffs = remoteList,
-                        filteredTimeOffs = remoteList,
+    /**
+     * Observe la source de vérité (DB locale).
+     * Met à jour l'UI automatiquement à chaque changement.
+     */
+    private fun observeLocalLeaves() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true) }
+
+            // 1. On récupère l'employé connecté
+            val employee = profileRepository.getCurrentEmployee()
+
+            if (employee == null) {
+                _uiState.update { it.copy(isLoading = false, error = "Employé non trouvé ou non connecté.") }
+                return@launch
+            }
+
+            // 2. On s'abonne au flux de données (Flow) du Repository
+            // getLeavesFlow retourne toujours la version la plus à jour de la DB locale
+            leaveRepository.getLeavesFlow(employee.id).collect { localLeaves ->
+                _uiState.update { currentState ->
+                    currentState.copy(
+                        isLoading = false,
+                        timeOffs = localLeaves,
+                        // On réapplique le filtre actuel sur les nouvelles données
+                        filteredTimeOffs = applyFilter(localLeaves, currentState.selectedFilter),
                         error = null
                     )
                 }
-            }else{
-                _uiState.update {
-                    it.copy(error = "Aucune fiche employé trouvée pour cet utilisateur.")
-                }
             }
-            _uiState.update {it.copy(isLoading = false) }
         }
     }
+
+    /**
+     * Filtre la liste affichée par statut.
+     */
     fun filteredByStatus(status: String?) {
-        _uiState.update {
-                i -> val filteredlist = if(status == null){
-            i.timeOffs
-        }else {
-            i.timeOffs.filter { it.state == status }
-        }
-            i.copy(
-                filteredTimeOffs = filteredlist,
-                selectedFilter = status
+        _uiState.update { currentState ->
+            currentState.copy(
+                selectedFilter = status,
+                filteredTimeOffs = applyFilter(currentState.timeOffs, status)
             )
         }
     }
@@ -73,30 +81,22 @@ class HistoryViewModel(
         filteredByStatus(null)
     }
 
+    /**
+     * Force une synchronisation avec le serveur (Pull-to-refresh).
+     * L'UI sera mise à jour via le Flow (observeLocalLeaves) quand la DB changera.
+     */
     fun refresh() {
         viewModelScope.launch {
             _uiState.update { it.copy(isRefreshing = true) }
             try {
-                val employer = profileRepository.getCurrentEmployee()
-                if (employer != null) {
-                    val freshLeaves = withContext(Dispatchers.IO){
-                        leaveRepository.getLeavesByEmployee(employer.id)
-                    }
-                    _uiState.update {
-                        it.copy(
-                            timeOffs = freshLeaves,
-                            filteredTimeOffs = if (it.selectedFilter != null) {
-                                freshLeaves.filter { leave -> leave.state == it.selectedFilter }
-                            } else {
-                                freshLeaves
-                            },
-                            error = null
-
-                        )
-                    }
+                val employee = profileRepository.getCurrentEmployee()
+                if (employee != null) {
+                    // Appel réseau qui va mettre à jour la DB locale
+                    leaveRepository.refreshLeaves(employee.id)
                 }
-            } catch (e: Exception){
-                _uiState.update { it.copy(error = e.toString()) }
+            } catch (e: Exception) {
+                // En offline-first, une erreur de refresh n'est pas critique pour l'affichage
+                _uiState.update { it.copy(error = "Impossible de synchroniser : ${e.localizedMessage}") }
             } finally {
                 _uiState.update { it.copy(isRefreshing = false) }
             }
@@ -155,7 +155,6 @@ class HistoryViewModel(
                     _uiState.update { it.copy(isModLoading = false, modError = "Impossible de modifier vers le passé.") }
                     return@launch
                 }
-
                 val success = withContext(Dispatchers.IO) {
                     leaveRepository.updateLeave(
                         leave.id, leave.employeeId, leave.typeId,
@@ -172,6 +171,15 @@ class HistoryViewModel(
             } catch (e: Exception) {
                 _uiState.update { it.copy(isModLoading = false, modError = e.localizedMessage) }
             }
+        }
+        }
+
+    // Fonction utilitaire pour appliquer le filtre proprement
+    private fun applyFilter(list: List<LeaveDto>, status: String?): List<LeaveDto> {
+        return if (status == null) {
+            list
+        } else {
+            list.filter { it.state == status }
         }
     }
 }

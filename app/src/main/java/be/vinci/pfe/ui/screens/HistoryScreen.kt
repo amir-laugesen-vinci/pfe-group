@@ -1,7 +1,5 @@
 package be.vinci.pfe.ui.screens
 
-import android.os.Build
-import androidx.annotation.RequiresApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,24 +34,12 @@ import be.vinci.pfe.ui.components.StatusFilterRow
 import be.vinci.pfe.ui.components.TimeOffCard
 import be.vinci.pfe.viewmodel.HistoryViewModel
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import be.vinci.pfe.ui.components.LeaveModifyPopupContent
 
-
-@RequiresApi(Build.VERSION_CODES.O)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HistoryScreen(
@@ -68,7 +54,7 @@ fun HistoryScreen(
         )
     )
     LaunchedEffect(Unit) {
-        viewModel.loadUserHistory()
+        viewModel.refresh()
     }
 
     Scaffold(
@@ -141,7 +127,7 @@ fun HistoryScreen(
                                     color = MaterialTheme.colorScheme.error
                                 )
                                 Text(text = uiState.error ?: "Unknow Error")
-                                Button(onClick = { viewModel.loadUserHistory() }, modifier = Modifier.padding(top = 8.dp)) {
+                                Button(onClick = { viewModel.refresh() }, modifier = Modifier.padding(top = 8.dp)) {
                                     Text("Retry")
                                 }
                             }
@@ -155,7 +141,7 @@ fun HistoryScreen(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    text = "Aucune demande trouvée.",
+                                    text = "No request found",
                                     style = MaterialTheme.typography.bodyLarge,
                                     color = Color.Gray
                                 )
@@ -193,31 +179,8 @@ fun HistoryScreen(
                         }
                     }
                 }
-            }
-            if (uiState.editingLeave != null) {
-                Dialog(
-                    onDismissRequest = { viewModel.dismissPopup() },
-                    properties = DialogProperties(usePlatformDefaultWidth = false)
-                ) {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(0.9f).padding(16.dp),
-                        shape = RoundedCornerShape(24.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color.White),
-                        elevation = CardDefaults.cardElevation(8.dp)
-                    ) {
-                        LeaveModifyPopupContent(
-                            leave = uiState.editingLeave!!,
-                            startDate = uiState.modStartDate,
-                            endDate = uiState.modEndDate,
-                            isLoading = uiState.isModLoading,
-                            error = uiState.modError,
-                            onDatesChanged = { start, end -> viewModel.onDatesChanged(start, end) },
-                            onSave = { viewModel.saveModification() },
-                            onDismiss = { viewModel.dismissPopup() }
-                        )
-                    }
-                }
-            }
+            }}
+
         }
     }
 }
