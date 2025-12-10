@@ -49,39 +49,45 @@ class HomeViewModel(
 
     private var currentUser: EmployeeDto? = null
 
-    private var isInitialized = false
+    private var areFlowsStarted = false
+
     fun initData() {
-        if (isInitialized) return
-        isInitialized = true
+        // Note : On retire le "if (isInitialized) return" global
 
         viewModelScope.launch {
-            Log.d("mylog", "INIT HOME VM")
-            val employee = profileRepository.getCurrentEmployee()
-            Log.d("mylog", "EMPLOYEE ${employee}")
-            if (employee == null) {
-                _errorMessage.value = "Employé non connecté"
-                return@launch
+            val employee = profileRepository.getCurrentEmployee() ?: return@launch
+            currentUser = employee
+
+            // --- PARTIE 1 : ÉCOUTE CONTINUE (Une seule fois) ---
+            if (!areFlowsStarted) {
+                areFlowsStarted = true
+
+                // Écoute des congés (DB -> UI)
+                launch {
+                    leaveRepository.getLeavesFlow(employee.id).collect { leavesList ->
+                        processLeaves(leavesList)
+                    }
+                }
             }
+
+            // --- PARTIE 2 : RAFRAÎCHISSEMENT (À chaque passage) ---
+            // On veut recharger les données fraîches du serveur à chaque visite
+
             launch {
                 try {
-                    // Refresh (API -> DB)
                     leaveAllocationRepository.refreshAllocations(employee.id)
-                    // Lecture (DB -> RAM)
+
                     rawAllocations = leaveAllocationRepository.getAllocationsByEmployee(employee.id)
-                    _allocations.value = calculateRealAllocations(_timeOffs.value, rawAllocations)
+
+                    if (_timeOffs.value.isNotEmpty()) {
+                        _allocations.value = calculateRealAllocations(_timeOffs.value, rawAllocations)
+                    }
                 } catch (e: Exception) {
-                    Log.e("HomeVM", "Erreur chargement allocations", e)
+                    Log.e("HomeVM", "Erreur refresh allocations", e)
                 }
             }
 
-            // Écoute continue des congés (Flow)
-            launch {
-                leaveRepository.getLeavesFlow(employee.id).collect { leavesList ->
-                    processLeaves(leavesList)
-                }
-            }
-
-            // Rafraîchissement depuis l’API / DB
+            // Refresh Congés (API -> DB)
             launch {
                 leaveRepository.refreshLeaves(employee.id)
             }
