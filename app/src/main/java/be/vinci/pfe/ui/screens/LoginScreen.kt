@@ -86,6 +86,7 @@ fun LoginScreen(
 
             // demarre le polling toute les 10 secondes
             EmployeeLeavesPollingScheduler.scheduleNext(context, delaySeconds = 10L)
+
             if (state.isManager) {
                 ManagerRequestsPollingScheduler.scheduleNext(context, delaySeconds = 10L)
             }
