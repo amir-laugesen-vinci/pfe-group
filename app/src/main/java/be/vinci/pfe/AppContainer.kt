@@ -54,6 +54,7 @@ class AppContainer(context: Context) {
         authRepository = authRepository,
         networkMonitor = networkMonitor,
         leaveDao = db.leaveDao(),
+        context = context
     )
     val leaveTypeRepository = LeaveTypeRepository(
         leaveTypeApiService = leaveTypeApiService,
