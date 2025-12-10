@@ -193,9 +193,10 @@ fun HomeScreen(
                                 modifier = Modifier.padding(vertical = 16.dp, horizontal = 8.dp).fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceEvenly
                             ) {
-                                DataStatItem("Remaining", "${currentAlloc.remaining}", primaryRed)
-                                DataStatItem("Used", "${currentAlloc.total - currentAlloc.remaining}", Color.Gray)
-                                DataStatItem("Total", "${currentAlloc.total}", Color.Black)
+                                val usedDays = currentAlloc.total - currentAlloc.remaining
+                                DataStatItem("Remaining", formatDays(currentAlloc.remaining), primaryRed)
+                                DataStatItem("Used", formatDays(usedDays), Color.Gray)
+                                DataStatItem("Total", formatDays(currentAlloc.total), Color.Black)
                             }
                         }
                     } else if (allocations.isEmpty()) {
@@ -415,5 +416,13 @@ fun DataStatItem(label: String, value: String, valueColor: Color) {
             fontWeight = FontWeight.Bold,
             color = Color.Gray
         )
+    }
+}
+
+fun formatDays(value: Double): String {
+    return if (value % 1.0 == 0.0) {
+        value.toInt().toString() // "20"
+    } else {
+        value.toString() // "0.5"
     }
 }
