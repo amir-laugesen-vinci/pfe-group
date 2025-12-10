@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -48,10 +49,8 @@ import kotlin.math.log
 @Composable
 fun TimeOffCard (
     leave: LeaveDto,
-    navController: NavController,
+    onEditClick:() -> Unit
 ){
-
-    val statusColor = getStatusColor(leave.state)
     var showMotif by remember { mutableStateOf(false) }
 
     val leaveDate = if (leave.dateTo != null) LocalDate.parse(leave.dateTo) else LocalDate.MAX
@@ -75,7 +74,7 @@ fun TimeOffCard (
                 modifier = Modifier
                     .fillMaxHeight()
                     .width(6.dp)
-                    .background(statusColor)
+                    .background(RedMain)
             )
 
             Column(
@@ -90,10 +89,16 @@ fun TimeOffCard (
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = leave.typeName ?: "Congé",
+                            text = leave.typeName ?: "error",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
-                            color = Color.Black
+                            color = Color.Black,
+                            modifier = Modifier
+                                .background(
+                                    color = RedMain.copy(alpha = 0.1f), // Fond Rouge très clair
+                                    shape = RoundedCornerShape(8.dp)    // Coins arrondis
+                                )
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         val formatter = DateTimeFormatter.ofPattern("dd-MM-yyyy")
@@ -107,21 +112,14 @@ fun TimeOffCard (
                             color = Color.Gray
                         )
                     }
-
                     Column(
                         horizontalAlignment = Alignment.End,
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         if (isEditable) {
-                            Icon(
-                                imageVector = Icons.Filled.Settings,
-                                contentDescription = "Modifier",
-                                tint = MaterialTheme.colorScheme.primary, // Ou Color.Gray
-                                modifier = Modifier
-                                    .size(20.dp)
-                                    .clickable { navController.navigate("Leave-modify/${leave.id}") }
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
+                            IconButton(onClick = onEditClick, modifier = Modifier.size(24.dp)) {
+                                Icon(Icons.Default.Edit, contentDescription = "Edit", tint = MaterialTheme.colorScheme.primary)
+                            }
                         }
 
                         val days = leave.numberOfDays ?: 0.0
@@ -133,12 +131,20 @@ fun TimeOffCard (
                             fontWeight = FontWeight.Bold,
                             color = Color.Black
                         )
+                        val label = when (leave.state) {
+                            "confirm" -> "To Approve"
+                            "validate1" -> "Second Approval"
+                            "validate" -> "Approved"
+                            "refuse" -> "Refused"
+                            "cancel" -> "Cancelled"
+                            else -> "error" // Fallback
+                        }
 
                         Text(
-                            text = getStatusLabel(leave.state),
+                            text = label,
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.Bold,
-                            color = statusColor
+                            color = Color.Black
                         )
                     }
                 }

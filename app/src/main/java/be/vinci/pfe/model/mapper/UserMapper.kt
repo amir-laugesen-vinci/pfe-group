@@ -16,6 +16,7 @@ fun UserEntity.toDto() = UserDto(
     name = name,
     login = login,
     partnerId = partnerId,
-    employeeId = employeeId
+    employeeId = employeeId,
+    allGroupIds = null
 )
 

@@ -224,7 +224,10 @@ class LeaveRepository(
             department = null,
             totalAlloc = 0,
             remainingAlloc = 0,
-            syncStatus = SyncStatus.TO_ADD,
+            syncStatus = SyncStatus.TO_ADD, // IMPORTANT : Marqué pour envoi
+            canApprove = false,
+            canRefuse = false,
+            canValidate = false,
             isHalfDay = isHalfDay,
             halfDayPeriod = halfDayPeriod
         )

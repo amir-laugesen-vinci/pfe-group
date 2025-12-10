@@ -6,7 +6,7 @@ import androidx.room.PrimaryKey
 @Entity("leaves")
 data class LeaveEntity(
     @PrimaryKey(autoGenerate = true) val localId: Long = 0,
-    val remoteId: Int? = null,          // hr.leave.id
+    val remoteId: Int? = null,
     val employeeId: Int?,       // hr.leave.employee_id[0]
     val employeeName: String?,  // hr.leave.employee_id[1]
     val typeId: Int?,           // hr.leave.holiday_status_id[0]
@@ -18,6 +18,9 @@ data class LeaveEntity(
     val name: String?,           // titre / description du congé
     val department: String?,       // hr.leave.department
     val totalAlloc: Int,
+    val canApprove: Boolean,
+    val canRefuse: Boolean,
+    val canValidate: Boolean,
     val remainingAlloc: Int,
     val lastModified: Long = System.currentTimeMillis(),
     val syncStatus: SyncStatus = SyncStatus.SYNCED,

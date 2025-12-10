@@ -16,7 +16,9 @@ fun EmployeeDto.toEntity() = EmployeeEntity(
     department = department,
     jobId = jobId,
     jobTitle = jobTitle,
-    isManager = isManager
+    isManager = isManager,
+    leaveManagerId = leaveManagerId,
+    role = role
 )
 
 // Entity -> DTO
@@ -33,4 +35,6 @@ fun EmployeeEntity.toDto() = EmployeeDto(
     jobId = jobId,
     jobTitle = jobTitle,
     isManager = isManager,
+    leaveManagerId = leaveManagerId,
+    role = role
 )
