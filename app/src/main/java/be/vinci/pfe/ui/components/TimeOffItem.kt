@@ -15,16 +15,21 @@ import java.util.Locale
 
 @Composable
 fun TimeOffItem(timeOff: LeaveDto) {
+    val isSynced = timeOff.id != 0
 
     // 1. Couleur du TYPE de congé (Ajout des clés anglaises courantes)
     val typeColor = Color(0xFFC9372E)
     // 2. Couleur du STATUT (Basé sur les clés techniques Odoo)
-    val statusColor = when (timeOff.state) {
-        "validate" -> Color(0xFF4CAF50)   // Vert (Validé)
-        "validate1" -> Color(0xFF2196F3)  // Bleu (Validé niveau 1)
-        "confirm" -> Color(0xFFFF9800)    // Orange (En attente)
-        "refuse" -> Color(0xFFF44336)     // Rouge (Refusé)
-        else -> Color.Gray
+    val statusColor = if (!isSynced) {
+        Color(0xFF607D8B) // Gris Bleuté pour "Non synchro"
+    } else {
+        when (timeOff.state) {
+            "validate" -> Color(0xFF4CAF50)   // Vert (Validé)
+            "validate1" -> Color(0xFF2196F3)  // Bleu (Validé niveau 1)
+            "confirm" -> Color(0xFFFF9800)    // Orange (En attente)
+            "refuse" -> Color(0xFFF44336)     // Rouge (Refusé)
+            else -> Color.Gray
+        }
     }
 
     // 3. Texte du statut (Conversion technique -> Lisible)

@@ -1,11 +1,19 @@
 package be.vinci.pfe.repository
 
+import android.util.Log
 import be.vinci.pfe.model.dto.LeaveTypeDto
 import be.vinci.pfe.service.api.LeaveTypeApiService
+import be.vinci.pfe.db.dao.LeaveTypeDao
+import be.vinci.pfe.model.mapper.toDto
+import be.vinci.pfe.model.mapper.toEntity
+import be.vinci.pfe.network.NetworkMonitor
+import be.vinci.pfe.network.NetworkStatus
 
 class LeaveTypeRepository(
     private val leaveTypeApiService: LeaveTypeApiService,
-    private val authRepository: AuthRepository
+    private val authRepository: AuthRepository,
+    private val leaveTypeDao: LeaveTypeDao,
+    private val networkMonitor: NetworkMonitor
 ) {
 
     /**
@@ -25,11 +33,21 @@ class LeaveTypeRepository(
      * Retourne la liste de tous les types de congés.
      */
     suspend fun getAllLeaveTypes(): List<LeaveTypeDto> {
+        Log.d("mylog", "GETTING MY LEAVE TYPES IN REPO")
         val (uid, password) = requireAuth()
+        val isOnline = networkMonitor.currentStatus() == NetworkStatus.AVAILABLE
+        var types: List<LeaveTypeDto>
+        if (isOnline) {
+            val apiTypes = leaveTypeApiService.getAllLeaveTypes(
+                uid = uid,
+                password = password
+            )
+            val check = leaveTypeDao.insertOrUpdate(apiTypes.map({ it.toEntity() }))
+            types = apiTypes
+        } else {
+            types = leaveTypeDao.getAllTypes().map{ it.toDto() }
+        }
 
-        return leaveTypeApiService.getAllLeaveTypes(
-            uid = uid,
-            password = password
-        )
+        return types
     }
 }

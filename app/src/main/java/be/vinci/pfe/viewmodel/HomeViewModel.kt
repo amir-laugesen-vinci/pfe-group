@@ -49,55 +49,101 @@ class HomeViewModel(
     private var isInitialized = false
     fun initData() {
         if (isInitialized) return
+        isInitialized = true
+
         viewModelScope.launch {
-            loadData()
-        }
-    }
-
-//    init {
-//        loadData()
-//    }
-
-    suspend fun loadData() {
-            try {
-                // 1. Utilisateur connecté
-                val employee = profileRepository.getCurrentEmployee()
-                if (employee == null) {
-                    _errorMessage.value = "User not connected"
-                    return
-                }
-                currentUser = employee
-
-                // 2. Mes données
-                fetchLeavesFor(currentUser!!.id)
-
-                // 3. Mon équipe
-                val subordinatesList = leaveRepository.getSubordinates(currentUser!!.id)
-
-                if (subordinatesList != null) {
-                    val mappedEmployees = subordinatesList.map { subDto ->
-                        EmployeeDto(
-                            id = subDto.employeeId,
-                            name = subDto.name,
-                            jobTitle = subDto.jobTitle,
-                            workEmail = null, workPhone = null, mobilePhone = null, manager = null, department = null, imageBase64 = null, userId = null, jobId = null
-                        )
-                    }
-                    _teamMembers.value = mappedEmployees
-                }
-
-                // 4. Allocations (Simulées)
-                _allocations.value = listOf(
-                    Allocation("Paid Time Off", 12, 25, "#2196F3"),
-                    Allocation("Sick Leave", 5, 10, "#FF9800")
-                )
-
-            } catch (e: Exception) {
-                _errorMessage.value = "Error loading data: ${e.message}"
+            val employee = profileRepository.getCurrentEmployee()
+            if (employee == null) {
+                _errorMessage.value = "Employé non connecté"
+                return@launch
             }
 
-    }
+            // Écoute continue des congés (Flow)
+            launch {
+                leaveRepository.getLeavesFlow(employee.id).collect { leavesList ->
+                    processLeaves(leavesList)
+                }
+            }
 
+            // Rafraîchissement depuis l’API / DB
+            launch {
+                leaveRepository.refreshLeaves(employee.id)
+            }
+            // Mon équipe
+            launch {
+                try {
+                    val subordinates = leaveRepository.getSubordinates(employee.id)
+                    if (subordinates != null) {
+                        _teamMembers.value = subordinates.map { sub ->
+                            EmployeeDto(
+                                id = sub.employeeId,
+                                name = sub.name,
+                                jobTitle = sub.jobTitle,
+                                workEmail = null,
+                                workPhone = null,
+                                mobilePhone = null,
+                                manager = null,
+                                department = null,
+                                imageBase64 = null,
+                                userId = null,
+                                jobId = null
+                            )
+                        }
+                    }
+                } catch (e: Exception) {
+                    _errorMessage.value = "Erreur chargement équipe"
+                }
+            }
+        }
+    }
+    private fun processLeaves(leavesListDto: List<LeaveDto>) {
+        val today = LocalDate.now()
+        val formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
+
+        // Filtrage et Tri
+        val filteredAndSortedLeaves = leavesListDto
+            .filter { leave ->
+                try {
+                    if (leave.dateTo != null) {
+                        val endDate = LocalDate.parse(leave.dateTo, formatter)
+                        !endDate.isBefore(today) // Garde si Date Fin >= Aujourd'hui
+                    } else {
+                        false
+                    }
+                } catch (e: Exception) {
+                    false
+                }
+            }
+            .sortedBy { leave ->
+                try {
+                    LocalDate.parse(leave.dateFrom, formatter)
+                } catch (e: Exception) {
+                    LocalDate.MAX
+                }
+            }
+
+
+        _timeOffs.value = filteredAndSortedLeaves
+        _errorMessage.value = null
+        _allocations.value = extractAllocations(leavesListDto)
+    }
+    private fun extractAllocations(leaves: List<LeaveDto>): List<Allocation> {
+        return leaves
+            .filter { it.typeName != null }
+            .groupBy { it.typeName }
+            .map { (type, list) ->
+                var tot: Int = list.first().totalAlloc
+                if (tot == 0) {
+                    tot = list.first().numberOfDays?.toInt() ?: 0
+                }
+                Allocation(
+                    type!!,
+                    list.first().remainingAlloc,
+                    tot,
+                    color = TODO()
+                )
+            }
+    }
     /**
      * Charge les congés de toute l'équipe pour la vue Planning.
      */
@@ -130,7 +176,6 @@ class HomeViewModel(
             viewModelScope.launch { fetchLeavesFor(targetId) }
         }
     }
-
     private suspend fun fetchLeavesFor(employeeId: Int) {
         try {
             _errorMessage.value = null
@@ -157,4 +202,4 @@ class HomeViewModel(
             _timeOffs.value = emptyList()
         }
     }
-}
+    }

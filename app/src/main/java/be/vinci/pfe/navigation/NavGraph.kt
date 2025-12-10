@@ -14,17 +14,22 @@ import androidx.navigation.navArgument
 import be.vinci.pfe.AppContainer
 import be.vinci.pfe.ui.screens.ApprovalScreen
 import be.vinci.pfe.ui.screens.AssignTimeOffScreen
+import be.vinci.pfe.ui.screens.HistoryScreen
 import be.vinci.pfe.ui.screens.HomeScreen
+import be.vinci.pfe.ui.screens.LeaveModifyScreen
 import be.vinci.pfe.ui.screens.LoginScreen
+import be.vinci.pfe.viewmodel.HistoryViewModelFactory
 import be.vinci.pfe.ui.screens.TeamScheduleScreen
 import be.vinci.pfe.ui.screens.TimeOffRequestScreen
 import be.vinci.pfe.viewmodel.HomeViewModel
 import be.vinci.pfe.viewmodel.HomeViewModelFactory
 import be.vinci.pfe.viewmodel.LoginViewModel
 import be.vinci.pfe.viewmodel.LoginViewModelFactory
+import be.vinci.pfe.viewmodel.ModifyLeaveViewModel
+import be.vinci.pfe.viewmodel.ModifyLeaveViewModelFactory
+import be.vinci.pfe.viewmodel.TimeOffViewModel
 import be.vinci.pfe.viewmodel.TimeOffRequestViewModel
 import be.vinci.pfe.viewmodel.TimeOffRequestViewModelFactory
-import be.vinci.pfe.viewmodel.TimeOffViewModel
 import be.vinci.pfe.viewmodel.TimeOffViewModelFactory
 
 @SuppressLint("ViewModelConstructorInComposable")
@@ -51,22 +56,7 @@ fun MyNavGraph(
         navController = navController,
         startDestination = "login"
     ) {
-        composable("login") {
-            val viewModel: LoginViewModel = viewModel(
-                factory = LoginViewModelFactory(
-                    appContainer.authRepository,
-                    appContainer.profileRepository
-                )
-            )
-            val state by viewModel.state.collectAsStateWithLifecycle()
-            LoginScreen(
-                state = state,
-                onEmailChanged = viewModel::onEmailChanged,
-                onPasswordChanged = viewModel::onPasswordChanged,
-                onLoginClicked = viewModel::onLoginClicked,
-                navController = navController
-            )
-        }
+        // HOME
         composable("home") {
             HomeScreen(
                 paddingValues = PaddingValues(),
@@ -80,8 +70,7 @@ fun MyNavGraph(
                 viewModel = sharedHomeViewModel // ViewModel partagé
             )
         }
-
-        // --- FORMULAIRE DEMANDE ---
+        // FORMULAIRE DEMANDE (Route avec arguments)
         composable(
             route = "time-off-req-form/{startDate}/{endDate}",
             arguments = listOf(
@@ -97,12 +86,28 @@ fun MyNavGraph(
                 profileRepository = appContainer.profileRepository
             )
             val timeOffRequestViewModel: TimeOffRequestViewModel = viewModel(factory = factory)
-
             TimeOffRequestScreen(
                 navController = navController,
                 viewModel = timeOffRequestViewModel,
                 startDate = startDate,
                 endDate = endDate
+            )
+        }
+        composable ("login") {
+            val viewModel : LoginViewModel = viewModel(
+                factory = LoginViewModelFactory(
+                    appContainer.authRepository,
+                    appContainer.profileRepository,
+                    appContainer.networkMonitor
+                )
+            )
+            val state by viewModel.state.collectAsStateWithLifecycle()
+            LoginScreen(
+                state = state,
+                onEmailChanged = viewModel::onEmailChanged,
+                onPasswordChanged = viewModel::onPasswordChanged,
+                onLoginClicked = viewModel::onLoginClicked,
+                navController = navController
             )
         }
         composable("approval") {
@@ -115,6 +120,37 @@ fun MyNavGraph(
             AssignTimeOffScreen(
                 navController = navController,
                 timeOffViewModel = timeOffViewModel
+            )
+        }
+        composable ("My-History") {
+            HistoryScreen(navController = navController, viewModel = viewModel(
+                factory = HistoryViewModelFactory(
+                    appContainer.authRepository,
+                    appContainer.leaveRepository,
+                    appContainer.profileRepository
+                )
+            )
+            )
+        }
+        composable (
+            "Leave-modify/{leaveId}",
+            arguments = listOf(
+                navArgument("leaveId") { type = NavType.IntType }
+            )
+        ) {
+            backStackEntry ->
+                val viewModel: ModifyLeaveViewModel = viewModel(
+                    factory = ModifyLeaveViewModelFactory(
+                        owner = backStackEntry,
+                        leaveRepository = appContainer.leaveRepository,
+                        defaultArgs = backStackEntry.arguments,
+                        profileRepository = appContainer.profileRepository,
+                        authRepository = appContainer.authRepository
+                    )
+                )
+            LeaveModifyScreen(
+                navController = navController,
+                viewModel = viewModel
             )
         }
     }

@@ -14,5 +14,7 @@ data class LeaveDto(
     val dateTo: String?,        // hr.leave.request_date_to
     val numberOfDays: Double?,  // hr.leave.number_of_days
     val name: String?,           // titre / description du congé
-    val department: String?       // hr.leave.department
+    val department: String?,       // hr.leave.department
+    val totalAlloc: Int,
+    val remainingAlloc: Int
 )
