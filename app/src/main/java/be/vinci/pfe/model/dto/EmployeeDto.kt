@@ -28,5 +28,5 @@ data class EmployeeDto(
     val jobTitle: String?,
     val isManager: Boolean,
     val leaveManagerId: Int,
-    val role: Role?
+    var role: Role?
 )

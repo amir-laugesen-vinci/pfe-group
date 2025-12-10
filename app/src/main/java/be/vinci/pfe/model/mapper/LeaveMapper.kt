@@ -17,7 +17,10 @@ fun LeaveDto.toEntity() = LeaveEntity(
     name = name,
     department = department,
     totalAlloc = totalAlloc,
-    remainingAlloc = remainingAlloc
+    remainingAlloc = remainingAlloc,
+    canValidate = canValidate,
+    canRefuse = canRefuse,
+    canApprove = canApprove
 )
 
 // Entity -> DTO
@@ -34,5 +37,8 @@ fun LeaveEntity.toDto() = LeaveDto(
     name = name,
     department = department,
     totalAlloc = totalAlloc,
-    remainingAlloc = remainingAlloc
+    remainingAlloc = remainingAlloc,
+    canValidate = canValidate,
+    canRefuse = canRefuse,
+    canApprove = canApprove
 )

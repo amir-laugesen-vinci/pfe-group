@@ -1,9 +1,11 @@
 package be.vinci.pfe.repository
 
+import android.util.Log
 import be.vinci.pfe.db.dao.EmployeeDao
 import be.vinci.pfe.db.dao.UserDao
 import be.vinci.pfe.model.dto.EmployeeDto
 import be.vinci.pfe.model.dto.UserDto
+import be.vinci.pfe.model.enums.Role
 import be.vinci.pfe.model.mapper.toDto
 import be.vinci.pfe.model.mapper.toEntity
 import be.vinci.pfe.network.NetworkMonitor
@@ -50,6 +52,18 @@ class ProfileRepository(
         if (isOnline) {
             val userDto: UserDto = profileApiService.getCurrentUser(uid, password)
             employeeDto = profileApiService.getEmployeeForCurrentUser(uid, password)
+            Log.d("mylog", "GROUP IDS IN DTO ${userDto.allGroupIds.toString()}")
+            // Check if the user is manager (eg. Victor Sommet)
+            if (employeeDto.leaveManagerId == employeeDto.userId){
+                employeeDto.role = Role.MANAGER
+            } else if (userDto.allGroupIds?.contains(20) == true){ // 20 is the group of Time off officers
+                employeeDto.role = Role.HR
+            } else if (employeeDto.isManager) { // isManager is true when employee has at least one subordinate
+                employeeDto.role = Role.LEAD
+            } else {
+                employeeDto.role = Role.EMPLOYEE
+            }
+
             userDao.insertOrUpdate(userDto.toEntity())
             employeeDao.insertOrUpdate(employeeDto.toEntity())
         } else {

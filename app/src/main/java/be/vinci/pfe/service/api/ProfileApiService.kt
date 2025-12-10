@@ -19,18 +19,21 @@ class ProfileApiService(
             password = password,
             model = "res.users",
             domain = listOf(listOf("id", "=", uid)),
-            fields = listOf("id", "name", "login", "partner_id", "employee_id")
+            fields = listOf("id", "name", "login", "partner_id", "employee_id", "all_group_ids")
         )
 
         val raw = result.firstOrNull()
             ?: error("User with id $uid not found in Odoo")
+
+        val gIds = raw["all_group_ids"] as Array<*>
 
         return UserDto(
             id = raw.int("id")!!,
             name = raw.string("name") ?: "",
             login = raw.string("login") ?: "",
             partnerId = raw.m2oId("partner_id"),
-            employeeId = raw.m2oId("employee_id")
+            employeeId = raw.m2oId("employee_id"),
+            allGroupIds = gIds.toList().filterIsInstance<Int>()
         )
     }
 

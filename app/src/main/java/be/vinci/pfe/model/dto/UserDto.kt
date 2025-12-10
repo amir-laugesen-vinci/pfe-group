@@ -15,5 +15,6 @@ data class UserDto(
     val name: String,       // res.users.name
     val login: String,      // res.users.login (souvent l'email utilisé pour se connecter)
     val partnerId: Int?,    // res.users.partner_id[0]
-    val employeeId: Int?    // res.users.employee_id[0]
+    val employeeId: Int?,    // res.users.employee_id[0]
+    val allGroupIds: List<Int>? // contains user security groups, to check if HR
 )

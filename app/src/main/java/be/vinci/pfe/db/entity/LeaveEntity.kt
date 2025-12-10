@@ -17,5 +17,8 @@ data class LeaveEntity(
     val name: String?,           // titre / description du congé
     val department: String?,       // hr.leave.department
     val totalAlloc: Int,
-    val remainingAlloc: Int
+    val remainingAlloc: Int,
+    val canApprove: Boolean,
+    val canRefuse: Boolean,
+    val canValidate: Boolean
 )
