@@ -16,5 +16,8 @@ data class LeaveDto(
     val name: String?,           // titre / description du congé
     val department: String?,       // hr.leave.department
     val totalAlloc: Int,
-    val remainingAlloc: Int
+    val remainingAlloc: Int,
+    val canValidate: Boolean,
+    val canApprove: Boolean,
+    val canRefuse: Boolean
 )

@@ -9,6 +9,7 @@ import be.vinci.pfe.db.entity.SubordinateEntity
 import be.vinci.pfe.model.dto.EmployeeDto
 import be.vinci.pfe.model.dto.SubordinateDto
 import be.vinci.pfe.model.dto.UserDto
+import be.vinci.pfe.model.enums.Role
 import be.vinci.pfe.model.mapper.toDto
 import be.vinci.pfe.model.mapper.toEntity
 import be.vinci.pfe.network.NetworkMonitor
@@ -30,7 +31,7 @@ class ProfileRepository(
     private val employeeApiService: EmployeeApiService,
     private val subordinateDao: SubordinateDao
 ) {
-    suspend fun getAllEmployees(): List<EmployeeDto> {
+    suspend fun getAllEmployees(): List<EmployeeDto> { //TODO CHECK IF REALLY NEEDED TO HAVE ALL EMPLOYEES DATA
         val session = authRepository.getCurrentSession()
             ?: error("Utilisateur non connecté")
         val password = authRepository.getStoredPassword()
@@ -58,6 +59,17 @@ class ProfileRepository(
         if (isOnline) {
             val userDto: UserDto = profileApiService.getCurrentUser(uid, password)
             employeeDto = profileApiService.getEmployeeForCurrentUser(uid, password)
+            // Check if the user is manager (eg. Victor Sommet)
+            if (employeeDto.leaveManagerId == employeeDto.userId){
+                employeeDto.role = Role.MANAGER
+            } else if (userDto.allGroupIds?.contains(20) == true){ // 20 is the group of Time off officers
+                employeeDto.role = Role.HR
+            } else if (employeeDto.isManager) { // isManager is true when employee has at least one subordinate
+                employeeDto.role = Role.LEAD
+            } else {
+                employeeDto.role = Role.EMPLOYEE
+            }
+
             userDao.insertOrUpdate(userDto.toEntity())
             employeeDao.insertOrUpdate(employeeDto.toEntity())
 
@@ -79,7 +91,6 @@ class ProfileRepository(
      * complète depuis Odoo.
      */
     suspend fun getCurrentEmployee(): EmployeeDto? { //TODO CHECK IF REALLY NEEDED, CAN PBE REPLACED WITH syncCurrentUserAndEmployee
-        Log.d("mylog", "GETTING CURRENT EMPLOYEE")
         val session = authRepository.getCurrentSession() ?: return null
 //        val password = authRepository.getStoredPassword() ?: return null
 //        val isOnline = networkMonitor.currentStatus() == NetworkStatus.AVAILABLE
@@ -95,13 +106,12 @@ class ProfileRepository(
 //            val allLocalEmployeesAfterSync = employeeDao.getAll().map { it.toDto() }
 //            currentUserEmployee = allLocalEmployeesAfterSync.find { it.userId == session.uid }
 //        }
-        Log.d("mylog", "SESSION qq FOUND ${session.uid}")
         val currentUserEmployee = employeeDao.getByUserId(session.uid)
-        Log.d("mylog", "EMPLOYEE FOUND ${currentUserEmployee}")
         return currentUserEmployee?.toDto()
     }
 
 
+    //todo maybe delete as not used
     suspend fun getEmployeeById(id: Int): EmployeeDto? {
         val entity = employeeDao.getByUserId(id) ?: return null
         return entity.toDto()
@@ -121,6 +131,28 @@ class ProfileRepository(
         return employeeDao.getByUserId(userId?: -1)
     }
 
+    suspend fun getAllSubordinates(): List<SubordinateDto> {
+        val session = authRepository.getCurrentSession() ?: error("User not found in local memory")
+        val password = authRepository.getStoredPassword() ?: error("Password not found in local memory")
+
+        val isOnline = networkMonitor.currentStatus() == NetworkStatus.AVAILABLE
+        var resp: List<SubordinateDto>
+
+        if (isOnline) {
+            resp = employeeApiService.fetchAllSubordinates(session.uid, password)
+
+            subordinateDao.insertOrUpdate(resp.map{
+                SubordinateEntity(
+                    employeeId = it.employeeId,
+                    name = it.name,
+                    jobTitle = it.jobTitle
+                )
+            })
+        } else {
+            resp = subordinateDao.getSubordinates()
+        }
+        return resp
+    }
     suspend fun getMySubordinates(): List<SubordinateDto> {
         val session = authRepository.getCurrentSession() ?: error("User not found in local memory")
         val password = authRepository.getStoredPassword() ?: error("Password not found in local memory")
@@ -148,4 +180,29 @@ class ProfileRepository(
 
     fun observeUserById(id: Int) = userDao.observeById(id).map { it?.toDto() }
 
+//    suspend fun getEmployeeByUserId(userId: Int): EmployeeDto? {
+//        // 1. Essayer de récupérer en local via le DAO
+//        // (Assure-toi que ton EmployeeDao a bien une méthode getByUserId)
+//        val localEntity = employeeDao.getByUserId(userId)
+//        if (localEntity != null) {
+//            return localEntity.toDto()
+//        }
+//
+//        val password = authRepository.getStoredPassword()
+//
+//        if (password != null) {
+//            try {
+//                val remoteEmployee = profileApiService.getEmployeeForCurrentUser(userId, password)
+//
+//                if (remoteEmployee != null) {
+//                    employeeDao.insertOrUpdate(remoteEmployee.toEntity())
+//                    return remoteEmployee
+//                }
+//            } catch (e: Exception) {
+//                e.printStackTrace()
+//            }
+//        }
+//
+//        return null
+//    }
 }

@@ -66,6 +66,7 @@ class LoginViewModel(
     }
 
     fun onLoginClicked() {
+        Log.d("mylog", "LOGIN CLICKED")
         val email = _state.value.email.trim()
         val password = _state.value.password
 

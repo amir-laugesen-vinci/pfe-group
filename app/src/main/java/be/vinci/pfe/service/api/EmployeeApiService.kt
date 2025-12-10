@@ -1,6 +1,5 @@
 package be.vinci.pfe.service.api
 
-import android.util.Log
 import be.vinci.pfe.model.dto.SubordinateDto
 
 //J'ai eu des crash donc j'ai touché ici, les explications sont en commentaire un peu plus bas
@@ -33,6 +32,38 @@ class EmployeeApiService(
                 password = password,
                 model = "hr.employee",
                 domain = domain,
+                fields = listOf(
+                    "id",
+                    "name",
+//                    "job_title" // ATTENTION, PREVENEZ AVANT D'UTILISER CE CHAMPS
+                ),
+            )
+
+            val mappedList = result.map { raw ->
+                SubordinateDto(
+                    employeeId = raw.int("id") ?: 0,
+                    name = raw.string("name") ?: "Nom inconnu",
+                    jobTitle = raw.string("job_title") ?: "Poste inconnu"
+                )
+            }
+            mappedList
+
+        } catch (e: Exception) {
+            e.printStackTrace()
+            emptyList()
+        }
+    }
+    suspend fun fetchAllSubordinates(
+        uid: Int,
+        password: String
+    ): List<SubordinateDto> {
+
+        return try {
+            val result = odooClient.searchRead(
+                uid = uid,
+                password = password,
+                model = "hr.employee",
+                domain = emptyList(),
                 fields = listOf(
                     "id",
                     "name",

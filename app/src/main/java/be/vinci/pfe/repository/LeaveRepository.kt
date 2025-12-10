@@ -223,7 +223,10 @@ class LeaveRepository(
             department = null,
             totalAlloc = 0,
             remainingAlloc = 0,
-            syncStatus = SyncStatus.TO_ADD // IMPORTANT : Marqué pour envoi
+            syncStatus = SyncStatus.TO_ADD, // IMPORTANT : Marqué pour envoi
+            canApprove = false,
+            canRefuse = false,
+            canValidate = false
         )
 
         // B. Sauvegarde immédiate en DB -> L'UI affiche le congé tout de suite

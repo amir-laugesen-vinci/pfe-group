@@ -2,6 +2,7 @@ package be.vinci.pfe.db.entity
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import be.vinci.pfe.model.enums.Role
 
 /**
  * Représente un employé Odoo stocké en local.
@@ -20,5 +21,7 @@ data class EmployeeEntity(
     val department: String?,
     val jobId: Int?,
     val jobTitle: String?,
-    val isManager: Boolean
+    val isManager: Boolean,
+    val leaveManagerId: Int,
+    val role: Role?
 )
