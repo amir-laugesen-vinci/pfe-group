@@ -201,6 +201,7 @@ class LeaveRepository(
     suspend fun createLeave(
         employeeId: Int,
         typeId: Int,
+        typeName: String,
         dateFrom: String,
         dateTo: String,
         name: String,
@@ -214,7 +215,7 @@ class LeaveRepository(
             employeeId = employeeId,
             employeeName = null, // On pourra le compléter si besoin via un join ou autre repo
             typeId = typeId,
-            typeName = null,
+            typeName = typeName,
             state = "confirm", // Statut par défaut "En attente" (nom technique Odoo souvent 'confirm')
             dateFrom = dateFrom,
             dateTo = dateTo,

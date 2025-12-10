@@ -19,7 +19,8 @@ import org.threeten.bp.format.DateTimeFormatter
 
 data class TimeOffRequestUiState(
     val currentEmployee: EmployeeDto? = null,
-    val leaveAllocations: List<LeaveAllocationDto> = emptyList(),
+    val leaveAllocations: List<LeaveAllocationDto> = emptyList(), // Liste consolidée par TYPE
+    val allLeaveTypes: Map<Int, LeaveTypeDto> = emptyMap(),
     val selectedAllocation: LeaveAllocationDto? = null,
     val selectedLeaveType: LeaveTypeDto? = null,
     val isLoading: Boolean = false,
@@ -51,25 +52,25 @@ class TimeOffRequestViewModel(
                     return@launch
                 }
 
-                // 1. Rafraîchir les données
+                // 1. Rafraîchissement
                 try {
                     leaveAllocationRepository.refreshAllocations(employee.id)
                     leaveRepository.refreshLeaves(employee.id)
+                    leaveTypeRepository.getAllLeaveTypes()
                 } catch (e: Exception) {
                     e.printStackTrace()
                 }
 
-                // 2. Récupérer les données brutes
+                // 2. Récupération des données brutes
                 val rawAllocations = leaveAllocationRepository.getAllocationsByEmployee(employee.id)
-                // AJOUT : On récupère aussi les congés pour faire le calcul
                 val leaves = leaveRepository.getLeavesFlow(employee.id).first()
+                val allTypesList = leaveTypeRepository.getAllLeaveTypes() // Tous les types possibles
+                val allTypesMap = allTypesList.associateBy { it.id }
 
-                // 3. CALCUL DU SOLDE RÉEL (Total - Pris)
-                val calculatedAllocations = rawAllocations
-                    // Filtre 1 : Uniquement les allocations validées
+                // 3. Calcul du solde pour chaque allocation existante
+                val activeAllocations = rawAllocations
                     .filter { it.state == "validate" || it.state == "validate1" }
                     .map { allocation ->
-                        // On calcule combien de jours ont été pris sur ce type d'allocation
                         val daysTaken = leaves
                             .filter { leave ->
                                 leave.typeId == allocation.leaveTypeId &&
@@ -79,20 +80,48 @@ class TimeOffRequestViewModel(
 
                         val total = allocation.numberOfDays ?: 0.0
                         val remaining = total - daysTaken
+
                         allocation.copy(numberOfDays = remaining)
                     }
-                    .filter { (it.numberOfDays ?: 0.0) > 0.0 }
 
-                val initialAllocation = calculatedAllocations.firstOrNull()
-                var initialLeaveType: LeaveTypeDto? = null
-                if (initialAllocation?.leaveTypeId != null) {
-                    initialLeaveType = leaveTypeRepository.getLeaveTypeById(initialAllocation.leaveTypeId)
+                // 4. CONSTRUCTION DE LA LISTE FINALE (Basée sur les TYPES)
+                // Pour chaque type de congé existant dans le système...
+                val consolidatedList = allTypesList.map { type ->
+                    // On cherche toutes les allocations liées à ce type
+                    val linkedAllocations = activeAllocations.filter { it.leaveTypeId == type.id }
+
+                    // On somme les soldes (ex: Solde 2023 + Solde 2024)
+                    val totalRemaining = linkedAllocations.sumOf { it.numberOfDays ?: 0.0 }
+
+                    // On crée un objet "virtuel" pour l'affichage
+                    // On prend l'ID de la première allocation trouvée, ou 0 si aucune
+                    val baseId = linkedAllocations.firstOrNull()?.id ?: 0
+
+                    LeaveAllocationDto(
+                        id = baseId,
+                        employeeId = employee.id,
+                        employeeName = employee.name,
+                        leaveTypeId = type.id,
+                        leaveTypeName = type.name,
+                        numberOfDays = totalRemaining, // Solde total combiné
+                        state = "virtual"
+                    )
                 }
+
+                // 5. Sélection par défaut
+                // On essaie de prendre le premier qui a un solde positif, sinon le premier tout court
+                val initialAllocation = consolidatedList.firstOrNull { (it.numberOfDays ?: 0.0) > 0 }
+                    ?: consolidatedList.firstOrNull()
+
+                val initialLeaveType = if (initialAllocation?.leaveTypeId != null) {
+                    allTypesMap[initialAllocation.leaveTypeId]
+                } else null
 
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
                     currentEmployee = employee,
-                    leaveAllocations = calculatedAllocations,
+                    leaveAllocations = consolidatedList, // Contient TOUS les types
+                    allLeaveTypes = allTypesMap,
                     selectedAllocation = initialAllocation,
                     selectedLeaveType = initialLeaveType
                 )
@@ -104,28 +133,24 @@ class TimeOffRequestViewModel(
     }
 
     fun onAllocationSelected(allocation: LeaveAllocationDto) {
-        viewModelScope.launch {
-            // 1. Mise à jour de l'allocation
-            var newState = _uiState.value.copy(selectedAllocation = allocation)
+        val currentState = _uiState.value
+        val associatedType = if (allocation.leaveTypeId != null) {
+            currentState.allLeaveTypes[allocation.leaveTypeId]
+        } else null
 
-            // 2. Appel propre au Repository pour avoir les règles
-            if (allocation.leaveTypeId != null) {
-                val type = leaveTypeRepository.getLeaveTypeById(allocation.leaveTypeId)
-                newState = newState.copy(selectedLeaveType = type)
-            } else {
-                newState = newState.copy(selectedLeaveType = null)
-            }
-
-            _uiState.value = newState
-        }
+        _uiState.value = currentState.copy(
+            selectedAllocation = allocation,
+            selectedLeaveType = associatedType
+        )
     }
 
+    // ... (submitRequest reste inchangé) ...
     fun submitRequest(
         startDate: LocalDate,
         endDate: LocalDate,
         description: String,
-        isHalfDay: Boolean,     // Nouveau paramètre
-        halfDayPeriod: String?  // Nouveau paramètre ("am" ou "pm")
+        isHalfDay: Boolean,
+        halfDayPeriod: String?
     ) {
         val currentState = _uiState.value
         val employee = currentState.currentEmployee ?: return
@@ -140,6 +165,9 @@ class TimeOffRequestViewModel(
                 leaveRepository.createLeave(
                     employeeId = employee.id,
                     typeId = allocation.leaveTypeId ?: error("Type de congé invalide"),
+                    typeName = allocation.leaveTypeName
+                        ?: currentState.selectedLeaveType?.name
+                        ?: "Congé",
                     dateFrom = startDate.format(formatter),
                     dateTo = endDate.format(formatter),
                     name = description.ifBlank { "Demande de congé" },

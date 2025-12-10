@@ -288,35 +288,28 @@ fun TimeOffRequestScreen(
                     onClick = {
                         val allocation = uiState.selectedAllocation
                         if (allocation != null) {
-                            // CALCUL DE LA DURÉE
-                            val daysRequested = if (isHalfDayMode) {
-                                0.5 // C'est une demi-journée
-                            } else {
-                                // Calcul classique (+1 car bornes incluses)
-                                ChronoUnit.DAYS.between(startDate, endDate) + 1.0
-                            }
-
+                            val daysRequested = if (isHalfDayMode) 0.5 else ChronoUnit.DAYS.between(startDate, endDate) + 1.0
                             val limit = allocation.numberOfDays ?: 0.0
 
-                            if (daysRequested > limit) {
-                                // Fonction formatDays créée précédemment recommandée ici
-                                localError = "Insufficient balance! Asking $daysRequested days, available: $limit."
-                            } else {
+                            // --- NOUVELLE LOGIQUE DE VALIDATION ---
+
+                            // Cas 1 : Le solde est positif mais insuffisant (ex: Reste 2 jours, demande de 5) -> ON BLOQUE
+                            if (limit > 0 && daysRequested > limit) {
+                                localError = "Insufficient balance! Asking $daysRequested days, but only $limit left."
+                            }
+
+                            else {
                                 localError = null
 
-                                // SI DEMI-JOURNÉE : On s'assure que Date Fin = Date Début
                                 val finalStartDate = startDate
                                 val finalEndDate = if (isHalfDayMode) startDate else endDate
 
-                                // TODO: Vous devrez probablement passer 'isHalfDayMode' et 'halfDayPeriod'
-                                // à votre ViewModel submitRequest pour qu'il envoie les bons champs à Odoo
-                                // (request_unit_half=True, request_date_from_period='am'/'pm')
                                 viewModel.submitRequest(
                                     startDate = finalStartDate,
                                     endDate = finalEndDate,
                                     description = description,
-                                    isHalfDay = isHalfDayMode,       // <--- AJOUT
-                                    halfDayPeriod = halfDayPeriod    // <--- AJOUT
+                                    isHalfDay = isHalfDayMode,
+                                    halfDayPeriod = halfDayPeriod
                                 )
                             }
                         } else {
