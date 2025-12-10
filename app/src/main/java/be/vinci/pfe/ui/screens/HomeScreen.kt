@@ -29,6 +29,10 @@ import org.threeten.bp.LocalDateTime
 import org.threeten.bp.ZoneId
 import org.threeten.bp.format.DateTimeFormatter
 import java.util.Locale
+import androidx.compose.ui.platform.LocalContext
+import be.vinci.pfe.worker.EmployeeLeavesPollingScheduler
+import be.vinci.pfe.worker.ManagerRequestsPollingScheduler
+
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -37,9 +41,13 @@ fun HomeScreen(
     navController: NavController,
     viewModel: HomeViewModel
 ) {
+    val context = LocalContext.current
 
     LaunchedEffect(Unit) {
         viewModel.initData()
+
+        EmployeeLeavesPollingScheduler.scheduleNext(context, delaySeconds = 10L)
+        ManagerRequestsPollingScheduler.scheduleNext(context, delaySeconds = 10L)
     }
     // --- 1. ÉTATS DU VIEWMODEL ---
     val allocations by viewModel.allocations.collectAsState()

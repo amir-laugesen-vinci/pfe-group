@@ -162,6 +162,7 @@ class ProfileRepository(
 
         if (isOnline) {
             val employee = getCurrentEmployee()
+            if (employee?.role == Role.HR) return getAllSubordinates()
             resp = employeeApiService.fetchMySubordinates(employee?.id, session.uid, password)
 
             subordinateDao.insertOrUpdate(resp.map{

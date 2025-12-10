@@ -20,10 +20,13 @@ class EmployeeLeavesStatusWorker(
             val leaveRepository = container.leaveRepository
             val profileRepository = container.profileRepository
 
+            Log.d("ApplicationTest", "Polling Employee")
+
+
             // 1) Qui est l'employé courant ?
             val currentEmployee = profileRepository.getCurrentEmployee()
             if (currentEmployee == null) {
-                Log.d("EmployeeLeavesWorker", "Aucun employé courant, rien à faire")
+                Log.d("ApplicationTest", "Aucun employé courant, rien à faire")
                 return Result.success()
             }
 
