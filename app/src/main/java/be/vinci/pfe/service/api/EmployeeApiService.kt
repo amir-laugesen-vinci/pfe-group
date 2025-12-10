@@ -16,10 +16,14 @@ class EmployeeApiService(
             return emptyList()
         }
 
-        val domain = listOf (
+        // Ancien code (Crash possible) : listOf("id", "child_of", ...) as List<List<Any>>
+        // Nouveau code (Correct pour Odoo) : Une liste contenant une liste
+        // On cherche les employés dont le 'parent_id' (manager) est 'child_of' (sous la responsabilité de) myEmpId
+        val domain = listOf(
             listOf("parent_id", "child_of", myEmpId),
             // On peut ajouter ça pour exclure l'employé lui-même si besoin :
-            // listOf("id", "!=", myEmpId)
+            listOf("id", "!=", myEmpId),
+            listOf("active", "=", true) // Toujours bon d'exclure les archivés
         )
 
         return try {
@@ -31,7 +35,7 @@ class EmployeeApiService(
                 fields = listOf(
                     "id",
                     "name",
-                    "job_title"
+//                    "job_title" // ATTENTION, PREVENEZ AVANT D'UTILISER CE CHAMPS
                 ),
             )
 
@@ -49,7 +53,6 @@ class EmployeeApiService(
             emptyList()
         }
     }
-
     suspend fun fetchAllSubordinates(
         uid: Int,
         password: String
@@ -64,7 +67,7 @@ class EmployeeApiService(
                 fields = listOf(
                     "id",
                     "name",
-                    "job_title"
+//                    "job_title"
                 ),
             )
 

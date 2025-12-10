@@ -1,11 +1,14 @@
 package be.vinci.pfe.model.mapper
 
 import be.vinci.pfe.db.entity.LeaveEntity
+import be.vinci.pfe.db.entity.SyncStatus
 import be.vinci.pfe.model.dto.LeaveDto
 
 // DTO -> Entity
 fun LeaveDto.toEntity() = LeaveEntity(
-    id = id,
+    localId = 0,
+    remoteId = id,
+    syncStatus = SyncStatus.SYNCED,
     employeeId = employeeId,
     employeeName = employeeName,
     typeId = typeId,
@@ -25,7 +28,7 @@ fun LeaveDto.toEntity() = LeaveEntity(
 
 // Entity -> DTO
 fun LeaveEntity.toDto() = LeaveDto(
-    id = id,
+    id = remoteId ?: 0,
     employeeId = employeeId,
     employeeName = employeeName,
     typeId = typeId,

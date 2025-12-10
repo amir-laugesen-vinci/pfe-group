@@ -1,10 +1,10 @@
 package be.vinci.pfe.repository
 
 import android.util.Log
+import be.vinci.pfe.db.entity.EmployeeEntity
 import be.vinci.pfe.db.dao.EmployeeDao
 import be.vinci.pfe.db.dao.SubordinateDao
 import be.vinci.pfe.db.dao.UserDao
-import be.vinci.pfe.db.entity.EmployeeEntity
 import be.vinci.pfe.db.entity.SubordinateEntity
 import be.vinci.pfe.model.dto.EmployeeDto
 import be.vinci.pfe.model.dto.SubordinateDto
@@ -59,7 +59,6 @@ class ProfileRepository(
         if (isOnline) {
             val userDto: UserDto = profileApiService.getCurrentUser(uid, password)
             employeeDto = profileApiService.getEmployeeForCurrentUser(uid, password)
-            Log.d("mylog", "GROUP IDS IN DTO ${userDto.allGroupIds.toString()}")
             // Check if the user is manager (eg. Victor Sommet)
             if (employeeDto.leaveManagerId == employeeDto.userId){
                 employeeDto.role = Role.MANAGER
@@ -90,37 +89,24 @@ class ProfileRepository(
      */
     suspend fun getCurrentEmployee(): EmployeeDto? { //TODO CHECK IF REALLY NEEDED, CAN PBE REPLACED WITH syncCurrentUserAndEmployee
         val session = authRepository.getCurrentSession() ?: return null
-        val password = authRepository.getStoredPassword() ?: return null
-        return syncCurrentUserAndEmployee(session.uid, password)
+//        val password = authRepository.getStoredPassword() ?: return null
+//        val isOnline = networkMonitor.currentStatus() == NetworkStatus.AVAILABLE
+//
+//        // On cherche l'employé qui a le bon user_id, mais on l'a déjà dans la db locale avec synccurrentuser
+//        val allLocalEmployees = employeeDao.getAll().map { it.toDto() }
+//        var currentUserEmployee = allLocalEmployees.find { it.userId == session.uid }
+//
+//        // Si non trouvé en local, on re-synchronise
+//        if (currentUserEmployee == null) {
+//            syncCurrentUserAndEmployee(session.uid, password)
+//            // Et on re-tente de le trouver en local
+//            val allLocalEmployeesAfterSync = employeeDao.getAll().map { it.toDto() }
+//            currentUserEmployee = allLocalEmployeesAfterSync.find { it.userId == session.uid }
+//        }
+        val currentUserEmployee = employeeDao.getByUserId(session.uid)
+        return currentUserEmployee?.toDto()
     }
 
-    suspend fun getUserEmployee(): EmployeeEntity? {
-        val userId = authRepository.getCurrentSession()?.uid
-        return employeeDao.getByUserId(userId?: -1)
-    }
-
-    suspend fun getAllSubordinates(): List<SubordinateDto> {
-        val session = authRepository.getCurrentSession() ?: error("User not found in local memory")
-        val password = authRepository.getStoredPassword() ?: error("Password not found in local memory")
-
-        val isOnline = networkMonitor.currentStatus() == NetworkStatus.AVAILABLE
-        var resp: List<SubordinateDto>
-
-        if (isOnline) {
-            resp = employeeApiService.fetchAllSubordinates(session.uid, password)
-
-            subordinateDao.insertOrUpdate(resp.map{
-                SubordinateEntity(
-                    employeeId = it.employeeId,
-                    name = it.name,
-                    jobTitle = it.jobTitle
-                )
-            })
-        } else {
-            resp = subordinateDao.getSubordinates()
-        }
-        return resp
-    }
 
     //todo maybe delete as not used
     suspend fun getEmployeeById(id: Int): EmployeeDto? {
@@ -137,32 +123,61 @@ class ProfileRepository(
         return employeeDao.observeById(id).map { it?.toDto() }
     }
 
-    // TODO DELETE AS NOT USED
+    suspend fun getUserEmployee(): EmployeeEntity? {
+        val userId = authRepository.getCurrentSession()?.uid
+        return employeeDao.getByUserId(userId?: -1)
+    }
+
+    suspend fun getMySubordinates(): List<SubordinateDto> {
+        val session = authRepository.getCurrentSession() ?: error("User not found in local memory")
+        val password = authRepository.getStoredPassword() ?: error("Password not found in local memory")
+
+        val isOnline = networkMonitor.currentStatus() == NetworkStatus.AVAILABLE
+        var resp: List<SubordinateDto>
+
+        if (isOnline) {
+            val employee = getCurrentEmployee()
+            resp = employeeApiService.fetchMySubordinates(employee?.id, session.uid, password)
+
+            subordinateDao.insertOrUpdate(resp.map{
+                SubordinateEntity(
+                    employeeId = it.employeeId,
+                    name = it.name,
+                    jobTitle = it.jobTitle
+                )
+            })
+        } else {
+            resp = subordinateDao.getSubordinates()
+        }
+        return resp
+    }
+
+
     fun observeUserById(id: Int) = userDao.observeById(id).map { it?.toDto() }
 
-    suspend fun getEmployeeByUserId(userId: Int): EmployeeDto? {
-        // 1. Essayer de récupérer en local via le DAO
-        // (Assure-toi que ton EmployeeDao a bien une méthode getByUserId)
-        val localEntity = employeeDao.getByUserId(userId)
-        if (localEntity != null) {
-            return localEntity.toDto()
-        }
-
-        val password = authRepository.getStoredPassword()
-
-        if (password != null) {
-            try {
-                val remoteEmployee = profileApiService.getEmployeeForCurrentUser(userId, password)
-
-                if (remoteEmployee != null) {
-                    employeeDao.insertOrUpdate(remoteEmployee.toEntity())
-                    return remoteEmployee
-                }
-            } catch (e: Exception) {
-                e.printStackTrace()
-            }
-        }
-
-        return null
-    }
+//    suspend fun getEmployeeByUserId(userId: Int): EmployeeDto? {
+//        // 1. Essayer de récupérer en local via le DAO
+//        // (Assure-toi que ton EmployeeDao a bien une méthode getByUserId)
+//        val localEntity = employeeDao.getByUserId(userId)
+//        if (localEntity != null) {
+//            return localEntity.toDto()
+//        }
+//
+//        val password = authRepository.getStoredPassword()
+//
+//        if (password != null) {
+//            try {
+//                val remoteEmployee = profileApiService.getEmployeeForCurrentUser(userId, password)
+//
+//                if (remoteEmployee != null) {
+//                    employeeDao.insertOrUpdate(remoteEmployee.toEntity())
+//                    return remoteEmployee
+//                }
+//            } catch (e: Exception) {
+//                e.printStackTrace()
+//            }
+//        }
+//
+//        return null
+//    }
 }

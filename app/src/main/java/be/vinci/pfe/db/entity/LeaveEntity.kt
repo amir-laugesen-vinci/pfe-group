@@ -17,8 +17,12 @@ data class LeaveEntity(
     val name: String?,           // titre / description du congé
     val department: String?,       // hr.leave.department
     val totalAlloc: Int,
-    val remainingAlloc: Int,
     val canApprove: Boolean,
     val canRefuse: Boolean,
-    val canValidate: Boolean
+    val canValidate: Boolean,
+    val remainingAlloc: Int,
+    val lastModified: Long = System.currentTimeMillis(),
+    val syncStatus: SyncStatus = SyncStatus.SYNCED
 )
+
+enum class SyncStatus { SYNCED, TO_ADD, TO_UPDATE, TO_DELETE }

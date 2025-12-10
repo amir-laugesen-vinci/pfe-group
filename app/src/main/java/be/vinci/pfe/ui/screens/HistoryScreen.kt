@@ -34,34 +34,59 @@ import be.vinci.pfe.ui.components.StatusFilterRow
 import be.vinci.pfe.ui.components.TimeOffCard
 import be.vinci.pfe.viewmodel.HistoryViewModel
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import be.vinci.pfe.ui.components.LeaveModifyPopupContent
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HistoryScreen(
     navController: NavController,
     viewModel: HistoryViewModel = viewModel(),
-){
+) {
     val uiState by viewModel.uiState.collectAsState()
     val cardGradient = Brush.verticalGradient(
         colors = listOf(
-            Color(0xFFC9372E),
-            Color(0xFFFDFAF3) // Crème (Haut)
+            Color(0xFF9D1B11),
+            Color(0xFFF3EDDF) // Crème (Haut)
         )
     )
     LaunchedEffect(Unit) {
-        viewModel.loadUserHistory()
+        viewModel.refresh()
     }
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = {
-                    Text("Mes congés", fontWeight = FontWeight.Bold, fontSize = 22.sp, color = Color.DarkGray) },
+                    Text(
+                        "My Time Off",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 32.sp,
+                        color = Color.DarkGray
+                    )
+                },
+                actions = {
+                    IconButton(onClick = { navController.popBackStack() }) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "Fermer",
+                            tint = Color.DarkGray // Assure-toi que la couleur est visible
+                        )
+                    }
+                },
                 colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
                     containerColor = Color.Transparent,
                     titleContentColor = Color.White
@@ -77,89 +102,133 @@ fun HistoryScreen(
                 .padding(paddingValues)
                 .background(Color(0xFFF5F5F5))
         ) {
-            // --- Row des filtres ---
+            Spacer(modifier = Modifier.height(20.dp))
+
             StatusFilterRow(
                 selectedStatus = uiState.selectedFilter,
                 onFilterSelected = { status -> viewModel.filteredByStatus(status) },
-                onClearFilter = { viewModel.clearFilter()},
+                onClearFilter = { viewModel.clearFilter() },
                 navController = navController,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
             )
-            if (!uiState.isLoading && uiState.error == null) {
-                Text(
-                    text = "${uiState.filteredTimeOffs.size} demande",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Color.DarkGray,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-                )
-            }
-            Spacer(modifier = Modifier.height(8.dp))
             PullToRefreshBox(
                 isRefreshing = uiState.isRefreshing,
                 onRefresh = { viewModel.refresh() },
-                modifier = Modifier.fillMaxSize()
-            ) { Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f) // Prend tout l'espace restant
             ) {
-                when {
-                    uiState.isLoading -> {
-                        CircularProgressIndicator()
-                    }
-                    uiState.error != null && uiState.filteredTimeOffs.isEmpty()  -> {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(
-                                text = "Oups !",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.error
-                            )
-                            Text(text = uiState.error ?: "Erreur inconnue")
-                            Button(onClick = { viewModel.loadUserHistory() }) {
-                                Text("Réessayer")
-                            }
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    when {
+                        // Cas 1 : Chargement initial (pas un refresh)
+                        uiState.isLoading && !uiState.isRefreshing -> {
+                            CircularProgressIndicator()
                         }
-                    }
-                    uiState.filteredTimeOffs.isEmpty() -> {
-                        Text(
-                            text = "Aucune demande trouvée.",
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = Color.Gray
-                        )
-                    } else -> {
-                    LazyColumn(
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.fillMaxSize().align(Alignment.TopStart) // Important pour que la liste commence en haut
-                    ) {
-                        if (uiState.error != null) {
-                            item {
-                                Card(
-                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
-                                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
+
+                        // Cas 2 : Erreur
+                        uiState.error != null && uiState.filteredTimeOffs.isEmpty() -> {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .verticalScroll(rememberScrollState())
+                            ) {
+                                Text(
+                                    text = "Oups !",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                                Text(text = uiState.error ?: "Unknow Error")
+                                Button(
+                                    onClick = { viewModel.refresh() },
+                                    modifier = Modifier.padding(top = 8.dp)
                                 ) {
-                                    Text(
-                                        text = uiState.error ?: "",
-                                        color = MaterialTheme.colorScheme.onErrorContainer,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        modifier = Modifier.padding(8.dp)
-                                    )
+                                    Text("Retry")
                                 }
                             }
                         }
-                        items(items = uiState.filteredTimeOffs) { timeOff ->
-                            TimeOffCard(
-                                leave = timeOff,
-                                navController = navController
-                            )
+
+                        uiState.filteredTimeOffs.isEmpty() -> {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .verticalScroll(rememberScrollState()),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "No request found",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = Color.Gray
+                                )
+                            }
                         }
-                        item {
-                            Spacer(modifier = Modifier.height(80.dp))
+
+                        else -> {
+                            LazyColumn(
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .align(Alignment.TopStart)
+                            ) {
+                                if (uiState.error != null) {
+                                    item {
+                                        Card(
+                                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(bottom = 8.dp)
+                                        ) {
+                                            Text(
+                                                text = uiState.error ?: "",
+                                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                modifier = Modifier.padding(8.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                                items(items = uiState.filteredTimeOffs) { timeOff ->
+                                    TimeOffCard(
+                                        leave = timeOff,
+                                        onEditClick = { viewModel.onEditClick(timeOff) }
+                                    )
+                                }
+                                item { Spacer(modifier = Modifier.height(80.dp)) }
+                            }
                         }
                     }
                 }
+            }
+            if (uiState.editingLeave != null) {
+            Dialog(
+                onDismissRequest = { viewModel.dismissPopup() },
+                properties = DialogProperties(usePlatformDefaultWidth = false)
+            ) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(0.9f).padding(16.dp),
+                    shape = RoundedCornerShape(24.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    elevation = CardDefaults.cardElevation(8.dp)
+                ) {
+                    LeaveModifyPopupContent(
+                        leave = uiState.editingLeave!!,
+                        startDate = uiState.modStartDate,
+                        endDate = uiState.modEndDate,
+                        isLoading = uiState.isModLoading,
+                        error = uiState.modError,
+                        onDatesChanged = { start, end -> viewModel.onDatesChanged(start, end) },
+                        onSave = { viewModel.saveModification() },
+                        onDismiss = { viewModel.dismissPopup() }
+                    )
                 }
-            }}
-
+            }
         }
+        }
+
     }
 }

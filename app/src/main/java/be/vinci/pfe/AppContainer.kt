@@ -56,8 +56,11 @@ class AppContainer(context: Context) {
     val leaveRepository = LeaveRepository(
         leaveApiService = leaveApiService,
         authRepository = authRepository,
+        employeeApiService = employeeApiService,
+        profileRepository = profileRepository,
         networkMonitor = networkMonitor,
         leaveDao = db.leaveDao(),
+        context = context
     )
     val leaveTypeRepository = LeaveTypeRepository(
         leaveTypeApiService = leaveTypeApiService,
@@ -69,6 +72,6 @@ class AppContainer(context: Context) {
         leaveAllocationApiService = leaveAllocationApiService,
         authRepository = authRepository,
         networkMonitor = networkMonitor,
-        leaveDao = db.leaveDao()
+        leaveAllocationDao = db.leaveAllocationDao()
     )
 }
