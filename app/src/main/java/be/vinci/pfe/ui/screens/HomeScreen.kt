@@ -37,6 +37,10 @@ fun HomeScreen(
     navController: NavController,
     viewModel: HomeViewModel
 ) {
+
+    LaunchedEffect(Unit) {
+        viewModel.initData()
+    }
     // --- 1. ÉTATS DU VIEWMODEL ---
     val allocations by viewModel.allocations.collectAsState()
     val rawTimeOffs by viewModel.timeOffs.collectAsState()

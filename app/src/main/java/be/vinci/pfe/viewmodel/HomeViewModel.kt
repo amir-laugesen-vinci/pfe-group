@@ -46,18 +46,25 @@ class HomeViewModel(
 
     private var currentUser: EmployeeDto? = null
 
-    init {
-        loadData()
+    private var isInitialized = false
+    fun initData() {
+        if (isInitialized) return
+        viewModelScope.launch {
+            loadData()
+        }
     }
 
-    fun loadData() {
-        viewModelScope.launch {
+//    init {
+//        loadData()
+//    }
+
+    suspend fun loadData() {
             try {
                 // 1. Utilisateur connecté
                 val employee = profileRepository.getCurrentEmployee()
                 if (employee == null) {
                     _errorMessage.value = "User not connected"
-                    return@launch
+                    return
                 }
                 currentUser = employee
 
@@ -88,7 +95,7 @@ class HomeViewModel(
             } catch (e: Exception) {
                 _errorMessage.value = "Error loading data: ${e.message}"
             }
-        }
+
     }
 
     /**
