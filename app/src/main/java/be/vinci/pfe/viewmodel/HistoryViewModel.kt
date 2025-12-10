@@ -7,101 +7,66 @@ import be.vinci.pfe.model.states.HistoryState
 import be.vinci.pfe.repository.AuthRepository
 import be.vinci.pfe.repository.LeaveRepository
 import be.vinci.pfe.repository.ProfileRepository
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.plus
-import kotlinx.coroutines.withContext
-
 
 class HistoryViewModel(
     private val authRepository: AuthRepository,
     private val leaveRepository: LeaveRepository,
     private val profileRepository: ProfileRepository
-): ViewModel(
-) {
+) : ViewModel() {
+
     private val _uiState = MutableStateFlow(HistoryState())
     val uiState: StateFlow<HistoryState> = _uiState.asStateFlow()
 
     init {
-        loadUserHistory()
+        // Dès l'init, on commence à observer la DB locale
+        observeLocalLeaves()
     }
 
-    fun loadUserHistory(){
-        viewModelScope.launch { _uiState.update { it.copy(isLoading = true, error = null) }
-            try {
-                val session = withContext(Dispatchers.IO) {
-                    authRepository.getCurrentSession()
-                }
-                if (session != null) {
-                    val employer = profileRepository.getEmployeeByUserId(session.uid)
-                    if (employer != null) {
-                        val remoteList = withContext(Dispatchers.IO){
-                            leaveRepository.getLeavesByEmployee(employer.id)
-                        }
-                        _uiState.update {
-                            it.copy(
-                                timeOffs = remoteList,
-                                filteredTimeOffs = remoteList,
-                                error = null
-                            )
-                        }
-                    }else{
-                        _uiState.update {
-                            it.copy(error = "Aucune fiche employé trouvée pour cet utilisateur.")
-                        }
-                    }
-//                    try {
-//
-//
-//                    }catch (e: Exception){
-                        // essaye de recupere en local
-//                        try {
-//                            val localList = withContext(Dispatchers.IO){
-//                                leaveRepository.getlocalLeave()
-//                            }
-//                            if (localList.isNotEmpty()) {
-//                                updateUiData(localList)
-//                                _uiState.update {
-//                                    it.copy(error = "Mode hors ligne : Données locales affichées")
-//                                }
-//                            } else {
-//                                // Rien en ligne, rien en local
-//                                _uiState.update {
-//                                    it.copy(error = "Pas de connexion et aucune donnée locale.")
-//                                }
-//                            }
-//                        } catch (localError: Exception){
-//                            _uiState.update {
-//                                it.copy(error = "Pas de connexion et aucune donnée locale.")
-//                            }
-//                        }
+    /**
+     * Observe la source de vérité (DB locale).
+     * Met à jour l'UI automatiquement à chaque changement.
+     */
+    private fun observeLocalLeaves() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true) }
 
-                }else{
-                    _uiState.update { it.copy(isLoading = false, error = "utilisateur non connecter") }
-                }
-            } catch (e: Exception){
-                _uiState.update {
-                    it.copy(isLoading = false, error = e.localizedMessage ?: "Erreur inconnu")
+            // 1. On récupère l'employé connecté
+            val employee = profileRepository.getCurrentEmployee()
+
+            if (employee == null) {
+                _uiState.update { it.copy(isLoading = false, error = "Employé non trouvé ou non connecté.") }
+                return@launch
+            }
+
+            // 2. On s'abonne au flux de données (Flow) du Repository
+            // getLeavesFlow retourne toujours la version la plus à jour de la DB locale
+            leaveRepository.getLeavesFlow(employee.id).collect { localLeaves ->
+                _uiState.update { currentState ->
+                    currentState.copy(
+                        isLoading = false,
+                        timeOffs = localLeaves,
+                        // On réapplique le filtre actuel sur les nouvelles données
+                        filteredTimeOffs = applyFilter(localLeaves, currentState.selectedFilter),
+                        error = null
+                    )
                 }
             }
-            _uiState.update {it.copy(isLoading = false) }
-
         }
     }
+
+    /**
+     * Filtre la liste affichée par statut.
+     */
     fun filteredByStatus(status: String?) {
-        _uiState.update {
-                i -> val filteredlist = if(status == null){
-            i.timeOffs
-        }else {
-            i.timeOffs.filter { it.state == status }
-        }
-            i.copy(
-                filteredTimeOffs = filteredlist,
-                selectedFilter = status
+        _uiState.update { currentState ->
+            currentState.copy(
+                selectedFilter = status,
+                filteredTimeOffs = applyFilter(currentState.timeOffs, status)
             )
         }
     }
@@ -110,33 +75,34 @@ class HistoryViewModel(
         filteredByStatus(null)
     }
 
+    /**
+     * Force une synchronisation avec le serveur (Pull-to-refresh).
+     * L'UI sera mise à jour via le Flow (observeLocalLeaves) quand la DB changera.
+     */
     fun refresh() {
         viewModelScope.launch {
             _uiState.update { it.copy(isRefreshing = true) }
             try {
-                val session = withContext(Dispatchers.IO) { authRepository.getCurrentSession() }
-                if(session != null) {
-                    val freshLeaves = withContext(Dispatchers.IO) {
-                        leaveRepository.getLeavesByEmployee(session.uid)
-                    }
-                    _uiState.update {
-                        it.copy(
-                            timeOffs = freshLeaves,
-                            filteredTimeOffs = if (it.selectedFilter != null) {
-                                freshLeaves.filter { leave -> leave.state == it.selectedFilter }
-                            } else {
-                                freshLeaves
-                            },
-                            error = null
-                        )
-                    }
+                val employee = profileRepository.getCurrentEmployee()
+                if (employee != null) {
+                    // Appel réseau qui va mettre à jour la DB locale
+                    leaveRepository.refreshLeaves(employee.id)
                 }
-            }catch (e: Exception){
-                _uiState.update { it.copy(error = "pas de connection") }
-            }finally {
-                _uiState.update { it.copy( isRefreshing = false) }
+            } catch (e: Exception) {
+                // En offline-first, une erreur de refresh n'est pas critique pour l'affichage
+                _uiState.update { it.copy(error = "Impossible de synchroniser : ${e.localizedMessage}") }
+            } finally {
+                _uiState.update { it.copy(isRefreshing = false) }
             }
         }
     }
 
+    // Fonction utilitaire pour appliquer le filtre proprement
+    private fun applyFilter(list: List<LeaveDto>, status: String?): List<LeaveDto> {
+        return if (status == null) {
+            list
+        } else {
+            list.filter { it.state == status }
+        }
+    }
 }

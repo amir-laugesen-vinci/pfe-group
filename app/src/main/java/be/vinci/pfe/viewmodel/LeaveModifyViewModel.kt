@@ -12,13 +12,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.time.LocalDate
-import java.time.ZoneOffset
-import java.time.Instant
-import java.time.format.DateTimeFormatter
+import org.threeten.bp.Instant
+import org.threeten.bp.LocalDate
+import org.threeten.bp.ZoneOffset
+import org.threeten.bp.format.DateTimeFormatter
 
 class ModifyLeaveViewModel(
     private val profileRepository: ProfileRepository,
@@ -45,10 +46,9 @@ class ModifyLeaveViewModel(
                 if (session != null) {
                     val employer = profileRepository.getEmployeeByUserId(session.uid)
                     if (employer != null) {
-                        val remoteList = withContext(Dispatchers.IO) {
-                            leaveRepository.getLeavesByEmployee(employer.id)
-                        }
-                        currentLeave = remoteList.find { leaveDto -> leaveDto.id == leaveId }
+                        val remoteList = leaveRepository.getLeavesFlow(employer.id).first()
+
+                        currentLeave = remoteList.find { it.id == leaveId }
                     } else {
                         _uiState.update {
                             it.copy(error = "Aucune fiche employé trouvée pour cet utilisateur.")

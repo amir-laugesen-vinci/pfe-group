@@ -9,6 +9,7 @@ import be.vinci.pfe.repository.LeaveRepository
 import be.vinci.pfe.repository.LeaveTypeRepository
 import be.vinci.pfe.repository.ProfileRepository
 import be.vinci.pfe.service.api.AuthApiService
+import be.vinci.pfe.service.api.EmployeeApiService
 import be.vinci.pfe.service.api.LeaveAllocationApiService
 import be.vinci.pfe.service.api.LeaveApiService
 import be.vinci.pfe.service.api.LeaveTypeApiService
@@ -27,6 +28,7 @@ class AppContainer(context: Context) {
     private val leaveApiService = LeaveApiService(odooClient)
     private val leaveTypeApiService = LeaveTypeApiService(odooClient)
     private val leaveAllocationApiService = LeaveAllocationApiService(odooClient)
+    private val employeeApiService = EmployeeApiService(odooClient)
 
 
 
@@ -47,13 +49,18 @@ class AppContainer(context: Context) {
         profileApiService = profileApiService,
         authRepository = authRepository,
         secureStorageService = secureStorageService,
-        networkMonitor = networkMonitor
+        networkMonitor = networkMonitor,
+        employeeApiService = employeeApiService,
+        subordinateDao = db.subordinateDao()
     )
     val leaveRepository = LeaveRepository(
         leaveApiService = leaveApiService,
         authRepository = authRepository,
+        employeeApiService = employeeApiService,
+        profileRepository = profileRepository,
         networkMonitor = networkMonitor,
         leaveDao = db.leaveDao(),
+        context = context
     )
     val leaveTypeRepository = LeaveTypeRepository(
         leaveTypeApiService = leaveTypeApiService,
@@ -65,6 +72,6 @@ class AppContainer(context: Context) {
         leaveAllocationApiService = leaveAllocationApiService,
         authRepository = authRepository,
         networkMonitor = networkMonitor,
-        leaveDao = db.leaveDao()
+        leaveAllocationDao = db.leaveAllocationDao()
     )
 }
