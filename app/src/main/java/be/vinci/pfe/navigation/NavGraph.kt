@@ -115,7 +115,6 @@ fun MyNavGraph(
         composable ("My-History") {
             HistoryScreen(navController = navController, viewModel = viewModel(
                 factory = HistoryViewModelFactory(
-                    appContainer.authRepository,
                     appContainer.leaveRepository,
                     appContainer.profileRepository
                 )

@@ -22,7 +22,6 @@ import org.threeten.bp.format.DateTimeFormatter
 
 
 class HistoryViewModel(
-    private val authRepository: AuthRepository,
     private val leaveRepository: LeaveRepository,
     private val profileRepository: ProfileRepository
 ): ViewModel(
