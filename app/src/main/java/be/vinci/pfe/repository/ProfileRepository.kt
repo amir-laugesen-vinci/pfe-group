@@ -60,6 +60,9 @@ class ProfileRepository(
             employeeDto = profileApiService.getEmployeeForCurrentUser(uid, password)
             userDao.insertOrUpdate(userDto.toEntity())
             employeeDao.insertOrUpdate(employeeDto.toEntity())
+
+            // Sauvegarder le flag manager dans les prefs
+            secureStorageService.saveIsManager(employeeDto.isManager)
         } else {
             employeeDto = employeeDao.getByUserId(uid)?.toDto() ?:
                     error("User is not found locally, turn on internet to login")

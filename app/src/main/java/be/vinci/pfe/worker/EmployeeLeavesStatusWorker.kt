@@ -1,0 +1,65 @@
+package be.vinci.pfe.worker
+
+import android.content.Context
+import android.util.Log
+import androidx.work.CoroutineWorker
+import androidx.work.WorkerParameters
+import be.vinci.pfe.PfeApplication
+import be.vinci.pfe.model.LeaveChange
+import be.vinci.pfe.utils.NotificationHelper
+
+class EmployeeLeavesStatusWorker(
+    appContext: Context,
+    workerParams: WorkerParameters
+) : CoroutineWorker(appContext, workerParams) {
+
+    override suspend fun doWork(): Result {
+        return try {
+            val app = applicationContext as PfeApplication
+            val container = app.appContainer
+            val leaveRepository = container.leaveRepository
+            val profileRepository = container.profileRepository
+
+            // 1) Qui est l'employé courant ?
+            val currentEmployee = profileRepository.getCurrentEmployee()
+            if (currentEmployee == null) {
+                Log.d("EmployeeLeavesWorker", "Aucun employé courant, rien à faire")
+                return Result.success()
+            }
+
+            // 2) Synchro + détection des changements de statut
+            val changes: List<LeaveChange> =
+                leaveRepository.syncLeavesAndDetectStatusChanges(currentEmployee.id)
+
+            // 3) Pour chaque changement intéressant, on envoie une notif
+            changes
+                .filter { it.isStatusChange }
+                .forEach { change ->
+                    val title = "Mise à jour de votre congé"
+                    val message = when (change.newState) {
+                        "validate", "validate1" ->
+                            "Votre demande de congé '${change.typeName}' a été approuvée."
+                        "refuse" ->
+                            "Votre demande de congé '${change.typeName}' a été refusée."
+                        "cancel" ->
+                            "Votre demande de congé '${change.typeName}' a été annulée."
+                        else ->
+                            "Votre demande de congé '${change.typeName}' a changé d'état (${change.newState})."
+                    }
+
+                    NotificationHelper.showNotification(
+                        context = applicationContext,
+                        title = title,
+                        message = message
+                    )
+                }
+
+            EmployeeLeavesPollingScheduler.scheduleNext(applicationContext, delaySeconds = 10L)
+
+            Result.success()
+        } catch (e: Exception) {
+            Log.e("EmployeeLeavesWorker", "Erreur durant le polling des congés", e)
+            Result.retry()
+        }
+    }
+}

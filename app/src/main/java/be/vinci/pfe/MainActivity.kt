@@ -1,7 +1,6 @@
 package be.vinci.pfe
 
 import android.annotation.SuppressLint
-import be.vinci.pfe.AppContainer
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -13,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.navigation.compose.rememberNavController
 import be.vinci.pfe.navigation.MyNavGraph
 import be.vinci.pfe.ui.theme.Pfegroup2Theme
+import be.vinci.pfe.utils.NotificationHelper
 import com.jakewharton.threetenabp.AndroidThreeTen // <--- IMPORTANT
 
 class MainActivity : ComponentActivity() {
@@ -20,6 +20,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         AndroidThreeTen.init(this)
         enableEdgeToEdge()
+
+        NotificationHelper.createNotificationChannel(this)
 
         val appContainer = (application as PfeApplication).appContainer
 

@@ -48,6 +48,11 @@ import androidx.navigation.NavHostController
 import be.vinci.pfe.R
 import be.vinci.pfe.model.states.LoginState
 import be.vinci.pfe.ui.components.NoInternetAndNoUserCard
+import androidx.compose.ui.platform.LocalContext
+import be.vinci.pfe.worker.EmployeeLeavesPollingScheduler
+import androidx.compose.ui.platform.LocalContext
+import be.vinci.pfe.ui.components.NoInternetAndNoUserCard
+import be.vinci.pfe.worker.ManagerRequestsPollingScheduler
 
 // Palette locale
 private val PrimaryRed = Color(0xFFC9372E)
@@ -65,6 +70,8 @@ fun LoginScreen(
     onLoginClicked: () -> Unit,
     navController: NavHostController
 ) {
+    val context = LocalContext.current
+
     LaunchedEffect(state.hasActiveSession) {
         if (state.hasActiveSession) navController.navigate("home")
     }
@@ -76,6 +83,14 @@ fun LoginScreen(
 
     LaunchedEffect(state.isLoggedIn) {
         if (state.isLoggedIn) {
+
+            // demarre le polling toute les 10 secondes
+            EmployeeLeavesPollingScheduler.scheduleNext(context, delaySeconds = 10L)
+            if (state.isManager) {
+                ManagerRequestsPollingScheduler.scheduleNext(context, delaySeconds = 10L)
+            }
+
+            // navigue vers Home
             navController.navigate("home") {
                 popUpTo("login") { inclusive = true }
             }
