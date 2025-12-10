@@ -25,7 +25,6 @@ class LeaveRepository(
     private val leaveApiService: LeaveApiService,
     private val authRepository: AuthRepository,
     private val employeeApiService: EmployeeApiService,
-    private val profileRepository: ProfileRepository,
     private val networkMonitor: NetworkMonitor,
     private val leaveDao: LeaveDao,
     private val context: Context

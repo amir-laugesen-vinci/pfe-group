@@ -201,7 +201,7 @@ fun HomeScreen(
                     } else if (allocations.isEmpty()) {
                         EmptyAllocationContent(primaryRed = primaryRed)
                     } else {
-                        CircularProgressIndicator(color = Color.White)
+                        EmptyAllocationContent(primaryRed = primaryRed)
                     }
                 }
             }
