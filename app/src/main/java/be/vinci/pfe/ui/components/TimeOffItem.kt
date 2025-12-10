@@ -15,7 +15,8 @@ import java.util.Locale
 
 @Composable
 fun TimeOffItem(timeOff: LeaveDto) {
-    // ... (Ton code de couleurs reste identique) ...
+    val isSynced = timeOff.id != 0
+
     val typeColor = when (timeOff.typeName) {
         "Congés Payés" -> Color(0xFF2196F3)
         "Maladie" -> Color(0xFFFF9800)
@@ -24,11 +25,22 @@ fun TimeOffItem(timeOff: LeaveDto) {
         else -> Color.Gray
     }
 
-    val statusColor = when (timeOff.state) {
-        "APPROVED" -> Color(0xFF4CAF50)
-        "PENDING" -> Color(0xFFFF9800)
-        "REFUSED" -> Color(0xFFF44336)
-        else -> Color.Gray
+    val statusColor = if (!isSynced) {
+        Color(0xFF607D8B) // Gris Bleuté pour "Non synchro"
+    } else {
+        when (timeOff.state) {
+            "APPROVED" -> Color(0xFF4CAF50)
+            "PENDING", "confirm" -> Color(0xFFFF9800) // 'confirm' est le code Odoo pour Pending
+            "REFUSED" -> Color(0xFFF44336)
+            else -> Color.Gray
+        }
+    }
+
+    val statusText = if (!isSynced) "En attente d'envoi" else when (timeOff.state) {
+        "APPROVED" -> "Approuvé"
+        "PENDING", "confirm" -> "En attente"
+        "REFUSED" -> "Refusé"
+        else -> timeOff.state ?: "Inconnu"
     }
 
     Card(
@@ -52,7 +64,6 @@ fun TimeOffItem(timeOff: LeaveDto) {
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
-                // --- UTILISATION DE LA NOUVELLE FONCTION ---
                 Text(
                     text = "${formatDateString(timeOff.dateFrom)} - ${formatDateString(timeOff.dateTo)}",
                     style = MaterialTheme.typography.bodySmall,

@@ -5,7 +5,7 @@ import androidx.room.PrimaryKey
 
 @Entity("leaves")
 data class LeaveEntity(
-    @PrimaryKey(autoGenerate = true) val localId: Int = 0,
+    @PrimaryKey(autoGenerate = true) val localId: Long = 0,
     val remoteId: Int? = null,          // hr.leave.id
     val employeeId: Int?,       // hr.leave.employee_id[0]
     val employeeName: String?,  // hr.leave.employee_id[1]

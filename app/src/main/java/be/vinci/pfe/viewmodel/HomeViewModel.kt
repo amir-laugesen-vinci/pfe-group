@@ -1,6 +1,5 @@
 package be.vinci.pfe.viewmodel
 
-import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,40 +34,52 @@ class HomeViewModel(
 
     fun loadData() {
         viewModelScope.launch {
-                val employee = profileRepository.getCurrentEmployee()
-                if (employee == null) {
-                    _errorMessage.value = "Employé non connecté"
-                    return@launch
+            val employee = profileRepository.getCurrentEmployee()
+            if (employee == null) {
+                _errorMessage.value = "Employé non connecté"
+                return@launch
+            }
+            launch {
+                leaveRepository.getLeavesFlow(employee.id).collect { leavesList ->
+                    processLeaves(leavesList)
                 }
-                val leavesListDto = leaveRepository.getLeavesByEmployee(employee.id)
-                val today = LocalDate.now()
-                val formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
+            }
 
-            val filteredAndSortedLeaves = leavesListDto
-                .filter { leave ->
-                    try {
-                        if (leave.dateTo != null) {
-                            val endDate = LocalDate.parse(leave.dateTo, formatter)
-                            !endDate.isBefore(today)
-                        } else {
-                            false
-                        }
-                    } catch (e: Exception) {
+            launch {
+                leaveRepository.refreshLeaves(employee.id)
+            }
+        }
+    }
+
+    private fun processLeaves(leavesListDto: List<LeaveDto>) {
+        val today = LocalDate.now()
+        val formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
+
+        // Filtrage et Tri
+        val filteredAndSortedLeaves = leavesListDto
+            .filter { leave ->
+                try {
+                    if (leave.dateTo != null) {
+                        val endDate = LocalDate.parse(leave.dateTo, formatter)
+                        !endDate.isBefore(today) // Garde si Date Fin >= Aujourd'hui
+                    } else {
                         false
                     }
+                } catch (e: Exception) {
+                    false
                 }
-                .sortedBy { leave ->
-                    try {
-                        LocalDate.parse(leave.dateFrom, formatter)
-                    } catch (e: Exception) {
-                        LocalDate.MAX
-                    }
+            }
+            .sortedBy { leave ->
+                try {
+                    LocalDate.parse(leave.dateFrom, formatter)
+                } catch (e: Exception) {
+                    LocalDate.MAX
                 }
+            }
 
-                _timeOffs.value = filteredAndSortedLeaves
-                _errorMessage.value = null
-                _allocations.value = extractAllocations(leavesListDto)
-        }
+        _timeOffs.value = filteredAndSortedLeaves
+        _errorMessage.value = null
+        _allocations.value = extractAllocations(leavesListDto)
     }
     private fun extractAllocations(leaves: List<LeaveDto>): List<Allocation> {
         return leaves

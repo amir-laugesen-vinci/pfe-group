@@ -54,7 +54,7 @@ fun HistoryScreen(
         )
     )
     LaunchedEffect(Unit) {
-        viewModel.loadUserHistory()
+        viewModel.refresh()
     }
 
     Scaffold(
@@ -114,7 +114,7 @@ fun HistoryScreen(
                                 color = MaterialTheme.colorScheme.error
                             )
                             Text(text = uiState.error ?: "Erreur inconnue")
-                            Button(onClick = { viewModel.loadUserHistory() }) {
+                            Button(onClick = { viewModel.refresh() }) {
                                 Text("Réessayer")
                             }
                         }

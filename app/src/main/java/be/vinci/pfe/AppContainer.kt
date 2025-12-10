@@ -66,6 +66,6 @@ class AppContainer(context: Context) {
         leaveAllocationApiService = leaveAllocationApiService,
         authRepository = authRepository,
         networkMonitor = networkMonitor,
-        leaveDao = db.leaveDao()
+        leaveAllocationDao = db.leaveAllocationDao()
     )
 }

@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface LeaveDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertOrUpdate(employee: LeaveEntity): Int
+    suspend fun insertOrUpdate(employee: LeaveEntity): Long
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertOrUpdate(list: List<LeaveEntity>)
@@ -27,5 +27,5 @@ interface LeaveDao {
 
     // Pour mettre à jour après une synchro réussie
     @Query("UPDATE leaves SET remoteId = :odooId, syncStatus = 'SYNCED' WHERE localId = :localId")
-    suspend fun confirmSync(localId: Int, odooId: Int)
+    suspend fun confirmSync(localId: Long, odooId: Int)
 }
