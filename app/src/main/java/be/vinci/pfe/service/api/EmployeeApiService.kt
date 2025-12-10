@@ -1,5 +1,6 @@
 package be.vinci.pfe.service.api
 
+import android.util.Log
 import be.vinci.pfe.model.dto.SubordinateDto
 
 //J'ai eu des crash donc j'ai touché ici, les explications sont en commentaire un peu plus bas
@@ -22,7 +23,7 @@ class EmployeeApiService(
         val domain = listOf(
             listOf("parent_id", "child_of", myEmpId),
             // On peut ajouter ça pour exclure l'employé lui-même si besoin :
-            // listOf("id", "!=", myEmpId)
+            listOf("id", "!=", myEmpId),
             listOf("active", "=", true) // Toujours bon d'exclure les archivés
         )
 
@@ -35,7 +36,7 @@ class EmployeeApiService(
                 fields = listOf(
                     "id",
                     "name",
-                    "job_title"
+//                    "job_title"
                 ),
             )
 

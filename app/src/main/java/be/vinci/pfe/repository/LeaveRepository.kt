@@ -151,6 +151,7 @@ class LeaveRepository(
     //Je l'ai mis sous cette forme suite à des crashs de l'API Odoo.
     suspend fun getSubordinates(managerId: Int): List<SubordinateDto>? {
         val (uid, password) = requireAuth()
+        Log.d("mylog", "FETCHING SUBORDINATES")
         return  employeeApiService.fetchMySubordinates(
             myEmpId = managerId,
             uid = uid,

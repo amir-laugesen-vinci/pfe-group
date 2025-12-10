@@ -1,5 +1,6 @@
 package be.vinci.pfe.viewmodel
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -52,7 +53,9 @@ class HomeViewModel(
         isInitialized = true
 
         viewModelScope.launch {
+            Log.d("mylog", "INIT HOME VM")
             val employee = profileRepository.getCurrentEmployee()
+            Log.d("mylog", "EMPLOYEE ${employee}")
             if (employee == null) {
                 _errorMessage.value = "Employé non connecté"
                 return@launch
@@ -72,8 +75,9 @@ class HomeViewModel(
             // Mon équipe
             launch {
                 try {
-                    val subordinates = leaveRepository.getSubordinates(employee.id)
-                    if (subordinates != null) {
+                    Log.d("mylog", "GETTING SUBORDINATES IN REPO")
+                    val subordinates = profileRepository.getMySubordinates()
+                    if (subordinates.size > 0) {
                         _teamMembers.value = subordinates.map { sub ->
                             EmployeeDto(
                                 id = sub.employeeId,
@@ -86,7 +90,8 @@ class HomeViewModel(
                                 department = null,
                                 imageBase64 = null,
                                 userId = null,
-                                jobId = null
+                                jobId = null,
+                                isManager = true
                             )
                         }
                     }
@@ -96,6 +101,7 @@ class HomeViewModel(
             }
         }
     }
+
     private fun processLeaves(leavesListDto: List<LeaveDto>) {
         val today = LocalDate.now()
         val formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
@@ -139,8 +145,7 @@ class HomeViewModel(
                 Allocation(
                     type!!,
                     list.first().remainingAlloc,
-                    tot,
-                    color = TODO()
+                    tot
                 )
             }
     }

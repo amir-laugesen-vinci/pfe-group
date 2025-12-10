@@ -49,14 +49,15 @@ class AppContainer(context: Context) {
         profileApiService = profileApiService,
         authRepository = authRepository,
         secureStorageService = secureStorageService,
-        networkMonitor = networkMonitor
+        networkMonitor = networkMonitor,
+        employeeApiService = employeeApiService,
+        subordinateDao = db.subordinateDao()
     )
     val leaveRepository = LeaveRepository(
         leaveApiService = leaveApiService,
         authRepository = authRepository,
         employeeApiService = employeeApiService,
         profileRepository = profileRepository,
-        authRepository = authRepository,
         networkMonitor = networkMonitor,
         leaveDao = db.leaveDao(),
         context = context
