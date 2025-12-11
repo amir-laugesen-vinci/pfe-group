@@ -8,6 +8,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import be.vinci.pfe.model.dto.LeaveDto
@@ -43,6 +44,10 @@ fun ApprovalScreen(
         }
     }
 
+    LaunchedEffect(Unit) {
+        vm.initData()
+    }
+
     LaunchedEffect(error) {
         error?.let { msg ->
             snackbarHostState.showSnackbar(msg, withDismissAction = true)
@@ -58,10 +63,12 @@ fun ApprovalScreen(
                     IconButton(onClick = { navController.popBackStack() }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
-                }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFFFDFAF3))
             )
         },
-        snackbarHost = { SnackbarHost(hostState = snackbarHostState) }
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+        containerColor = Color(0xFFFDFAF3)
     ) { paddingValues ->
 
         Column(
@@ -80,10 +87,10 @@ fun ApprovalScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            LazyColumn {
-                items(filteredRequests) { req ->
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                items(filteredRequests) { leave ->
                     TimeOffToApproveItem(
-                        timeOff = req,
+                        timeOff = leave,
                         buttonsEnabled = !loading,
                         onApprove = { id ->
                             coroutineScope.launch {
@@ -97,10 +104,10 @@ fun ApprovalScreen(
                                 if (!ok) snackbarHostState.showSnackbar("Refusal Failure")
                             }
                         },
-                        onEdit = { leave ->
-                            editingLeave = leave
-                            newStartDate = leave.dateFrom ?: ""
-                            newEndDate = leave.dateTo ?: ""
+                        onEdit = {
+                            editingLeave = it
+                            newStartDate = it.dateFrom ?: ""
+                            newEndDate = it.dateTo ?: ""
                         }
                     )
                 }
@@ -108,13 +115,13 @@ fun ApprovalScreen(
         }
     }
 
+    // Dialog pour modification des dates
     if (editingLeave != null) {
         AlertDialog(
             onDismissRequest = { editingLeave = null },
             title = { Text("Modify the dates") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-
                     OutlinedTextField(
                         value = newStartDate,
                         onValueChange = { newStartDate = it },
@@ -139,10 +146,7 @@ fun ApprovalScreen(
                                 newStart = newStartDate,
                                 newEnd = newEndDate
                             )
-
-                            if (!ok) {
-                                snackbarHostState.showSnackbar("modification failure")
-                            }
+                            if (!ok) snackbarHostState.showSnackbar("Modification failure")
                             editingLeave = null
                         }
                     }
