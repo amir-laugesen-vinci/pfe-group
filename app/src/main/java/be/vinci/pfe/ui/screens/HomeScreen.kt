@@ -3,11 +3,14 @@ package be.vinci.pfe.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.outlined.Logout
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -31,10 +34,13 @@ import org.threeten.bp.ZoneId
 import org.threeten.bp.format.DateTimeFormatter
 import java.util.Locale
 import androidx.compose.ui.platform.LocalContext
+import be.vinci.pfe.PfeApplication
 import be.vinci.pfe.model.enums.Role
+import be.vinci.pfe.navigation.NavRoutes
 import be.vinci.pfe.ui.theme.LeaveTypeColors
 import be.vinci.pfe.worker.EmployeeLeavesPollingScheduler
 import be.vinci.pfe.worker.ManagerRequestsPollingScheduler
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -50,7 +56,8 @@ fun HomeScreen(
         EmployeeLeavesPollingScheduler.scheduleNext(context, delaySeconds = 10L)
         ManagerRequestsPollingScheduler.scheduleNext(context, delaySeconds = 10L)
     }
-
+    val appContainer = (context.applicationContext as PfeApplication).appContainer
+    val scope = rememberCoroutineScope()
     val allocations by viewModel.allocations.collectAsState()
     val rawTimeOffs by viewModel.timeOffs.collectAsState()
     val teamMembers by viewModel.teamMembers.collectAsState()
@@ -120,8 +127,37 @@ fun HomeScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
-        Spacer(modifier = Modifier.height(16.dp))
-
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 25.dp, end = 10.dp), // 👈 petit décalage depuis le haut et le bord droit
+            horizontalArrangement = Arrangement.End
+        ) {
+            Surface(
+                shape = CircleShape,
+                color = Color.White,
+                shadowElevation = 2.dp
+            ) {
+                IconButton(
+                    onClick = {
+                        scope.launch {
+                            // viewModel.resetForLogout() si tu l'as
+                            appContainer.authRepository.logout()
+                            navController.navigate(NavRoutes.LOGIN) {
+                                popUpTo(NavRoutes.HOME) { inclusive = true }
+                            }
+                        }
+                    },
+                    modifier = Modifier.size(32.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Logout,
+                        contentDescription = "Se déconnecter",
+                        tint = Color(0xFFD32F2F) // rouge
+                    )
+                }
+            }
+        }
         if (teamMembers.isNotEmpty()) {
             EmployeeSelector(
                 teamMembers = teamMembers,

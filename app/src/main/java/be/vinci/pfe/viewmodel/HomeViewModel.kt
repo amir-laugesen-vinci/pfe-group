@@ -58,7 +58,7 @@ class HomeViewModel(
     private val _errorMessage = MutableStateFlow<String?>(null)
     val errorMessage = _errorMessage.asStateFlow()
 
-    private var isInitialized = false
+    private var initializedForUserId: Int? = null
 
     val typeColorMap: Map<String, Color> get() = LeaveTypeColors.typeColorMap
 
@@ -70,29 +70,61 @@ class HomeViewModel(
     // INIT
     // ------------------------------------------------------------
     fun initData() {
-        if (isInitialized) return
-        isInitialized = true
-
         viewModelScope.launch {
+            // 1. On récupère l'employé courant (lié à la session actuelle)
+            val employee = profileRepository.getCurrentEmployee() ?: return@launch
+
+            // On utilise userId si dispo, sinon l'id d'employé
+            val currentUserId = employee.userId ?: employee.id
+
+            // 2. Si on a déjà initialisé ce ViewModel pour CE user → on ne refait rien
+            if (initializedForUserId == currentUserId) {
+                return@launch
+            }
+
+            // 3. Nouveau user → on marque comme initialisé pour lui
+            initializedForUserId = currentUserId
+
+            // (Optionnel mais propre : reset visuel pour éviter un clignotement d'ancien user)
+            _currentUser.value = null
+            _allocations.value = emptyList()
+            rawAllocations = emptyList()
+            _timeOffs.value = emptyList()
+            _teamMembers.value = emptyList()
+            _teamSchedules.value = emptyList()
+            _viewedEmployee.value = null
+            _errorMessage.value = null
+
             try {
-                // 1. Chargement préliminaire (Types) - Une seule fois
+                // 4. Chargement des types de congés (utile une fois mais pas grave si re-appelé)
                 leaveTypeRepository.getAllLeaveTypes()
             } catch (e: Exception) {
                 Log.e("HomeVM", "Erreur types", e)
             }
 
-            val employee = profileRepository.getCurrentEmployee()
-            if (employee == null) return@launch
-
-            // 2. Mise à jour du StateFlow
+            // 5. On met à jour l'utilisateur courant
             _currentUser.value = employee
 
-            // 3. Chargement des données (Allocations + Congés + Equipe)
+            // 6. On charge les données pour CET employé
             launch { refreshAllocationsInternal(employee.id) }
             launch { refreshLeavesInternal(employee.id) }
             launch { loadTeamInternal() }
         }
     }
+    fun resetForLogout() {
+        initializedForUserId = null
+        _currentUser.value = null
+        _allocations.value = emptyList()
+        rawAllocations = emptyList()
+        _timeOffs.value = emptyList()
+        _teamMembers.value = emptyList()
+        _teamSchedules.value = emptyList()
+        _viewedEmployee.value = null
+        _errorMessage.value = null
+    }
+
+
+
 
     private suspend fun refreshAllocationsInternal(employeeId: Int) {
         try {

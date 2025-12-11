@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -25,9 +26,12 @@ import java.time.format.DateTimeFormatter
 fun TimeOffCard(
     leave: LeaveDto,
     typeColorOverride: Color,
-    onEditClick: () -> Unit
+    onEditClick: () -> Unit,
+    onDeleteClick: () -> Unit
 ) {
     var showMotif by remember { mutableStateOf(false) }
+    var showDeleteDialog by remember { mutableStateOf(false) }
+
 
     val leaveDate = if (leave.dateTo != null) LocalDate.parse(leave.dateTo) else LocalDate.MAX
     val isEditable = leaveDate.isAfter(LocalDate.now()) && leave.state == "confirm"
@@ -82,7 +86,8 @@ fun TimeOffCard(
                         Spacer(modifier = Modifier.height(4.dp))
 
                         val formatter = DateTimeFormatter.ofPattern("dd-MM-yyyy")
-                        val start = leave.dateFrom?.let { LocalDate.parse(it).format(formatter) } ?: ""
+                        val start =
+                            leave.dateFrom?.let { LocalDate.parse(it).format(formatter) } ?: ""
                         val end = leave.dateTo?.let { LocalDate.parse(it).format(formatter) } ?: ""
                         val dateText = if (start == end) start else "$start - $end"
 
@@ -97,56 +102,79 @@ fun TimeOffCard(
                         horizontalAlignment = Alignment.End,
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        if (isEditable) {
-                            IconButton(onClick = onEditClick, modifier = Modifier.size(24.dp)) {
-                                Icon(
-                                    Icons.Default.Edit,
-                                    contentDescription = "Edit",
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
+                        Row {
+                            if (isEditable) {
+                                IconButton(
+                                    onClick = onEditClick,
+                                    modifier = Modifier.size(24.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Default.Edit,
+                                        contentDescription = "Modifier",
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                                IconButton(
+                                    onClick = { showDeleteDialog = true },
+                                    modifier = Modifier.size(24.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Delete,
+                                        contentDescription = "Supprimer",
+                                        tint = MaterialTheme.colorScheme.error
+                                    )
+                                }
                             }
                         }
 
                         val days = leave.numberOfDays ?: 0.0
-                        val daysString = if (days % 1.0 == 0.0) days.toInt().toString() else days.toString()
+                        val daysString =
+                            if (days % 1.0 == 0.0) days.toInt().toString() else days.toString()
 
                         Text(
                             text = "$daysString j.",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
-                            color = Color.Black
+                            color = MaterialTheme.colorScheme.onSurface
                         )
+                    }
 
-                        val label = when (leave.state) {
-                            "confirm" -> "To Approve"
-                            "validate1" -> "Second Approval"
-                            "validate" -> "Approved"
-                            "refuse" -> "Refused"
-                            "cancel" -> "Cancelled"
-                            else -> "error"
-                        }
+
+                    if (showMotif && !leave.name.isNullOrBlank()) {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Divider(color = Color.LightGray.copy(alpha = 0.3f))
+                        Spacer(modifier = Modifier.height(8.dp))
 
                         Text(
-                            text = label,
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.Black
+                            text = "Motif : ${leave.name}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color.DarkGray
                         )
                     }
                 }
-
-                if (showMotif && !leave.name.isNullOrBlank()) {
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Divider(color = Color.LightGray.copy(alpha = 0.3f))
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    Text(
-                        text = "Motif : ${leave.name}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color.DarkGray
-                    )
-                }
             }
+        }
+        if (showDeleteDialog) {
+            AlertDialog(
+                onDismissRequest = { showDeleteDialog = false },
+                title = { Text("Supprimer ce congé ?") },
+                text = { Text("Cette action est définitive.") },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            showDeleteDialog = false
+                            onDeleteClick()
+                        }
+                    ) {
+                        Text("Supprimer")
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showDeleteDialog = false }) {
+                        Text("Annuler")
+                    }
+                }
+            )
         }
     }
 }

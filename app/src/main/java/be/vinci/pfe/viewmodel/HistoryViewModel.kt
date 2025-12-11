@@ -57,6 +57,36 @@ class HistoryViewModel(
         }
     }
 
+    fun onDeleteClick(leave: LeaveDto) {
+        viewModelScope.launch {
+            // On reset le message d'erreur éventuel
+            _uiState.update { it.copy(error = null) }
+
+            try {
+                val success = withContext(Dispatchers.IO) {
+                    leaveRepository.deleteLeave(leave.id)
+                }
+
+                if (!success) {
+                    _uiState.update {
+                        it.copy(
+                            error = "Impossible de supprimer ce congé (êtes-vous connecté ?)"
+                        )
+                    }
+                }
+                // Pas besoin de toucher à la liste localement :
+                // getLeavesFlow() est branché sur Room et se mettra à jour
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(
+                        error = e.localizedMessage ?: "Erreur lors de la suppression du congé."
+                    )
+                }
+            }
+        }
+    }
+
+
     fun filteredByStatus(status: String?) {
         _uiState.update { currentState ->
             currentState.copy(

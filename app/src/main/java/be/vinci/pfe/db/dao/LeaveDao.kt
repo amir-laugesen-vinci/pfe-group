@@ -25,6 +25,9 @@ interface LeaveDao {
     @Query("DELETE FROM leaves WHERE syncStatus = :status")
     suspend fun deleteByStatus(status: SyncStatus)
 
+    @Query("DELETE FROM leaves WHERE remoteId = :id")
+    suspend fun deleteByRemoteId(id: Int)
+
     @Query("SELECT * FROM leaves WHERE syncStatus = :status ORDER BY remoteId DESC")
     suspend fun getLeavesBySyncStatus(status: SyncStatus): List<LeaveEntity>
 

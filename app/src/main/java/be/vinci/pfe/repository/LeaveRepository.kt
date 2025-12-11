@@ -238,12 +238,27 @@ class LeaveRepository(
 
     suspend fun deleteLeave(leaveId: Int): Boolean {
         val (uid, password) = requireAuth()
-        return leaveApiService.deleteLeave(
+        val isOnline = networkMonitor.currentStatus() == NetworkStatus.AVAILABLE
+
+        if (!isOnline) {
+            // Pas de réseau → on ne fait rien, on laissera la VM afficher un message
+            return false
+        }
+
+        val success = leaveApiService.deleteLeave(
             uid = uid,
             password = password,
             leaveId = leaveId
         )
+
+        if (success) {
+            // On enlève aussi localement pour que l'UI reflète bien la suppression
+            leaveDao.deleteByRemoteId(leaveId)
+        }
+
+        return success
     }
+
 
     /**
      * Crée un nouveau congé et renvoie son id.
