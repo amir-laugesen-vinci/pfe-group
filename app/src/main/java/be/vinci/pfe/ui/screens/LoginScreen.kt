@@ -49,6 +49,7 @@ import be.vinci.pfe.R
 import be.vinci.pfe.model.states.LoginState
 import be.vinci.pfe.ui.components.NoInternetAndNoUserCard
 
+
 // Palette locale
 private val PrimaryRed = Color(0xFFC9372E)
 private val LightCream = Color(0xFFFDFAF3)
@@ -65,6 +66,7 @@ fun LoginScreen(
     onLoginClicked: () -> Unit,
     navController: NavHostController
 ) {
+
     LaunchedEffect(state.hasActiveSession) {
         if (state.hasActiveSession) navController.navigate("home")
     }
@@ -76,6 +78,8 @@ fun LoginScreen(
 
     LaunchedEffect(state.isLoggedIn) {
         if (state.isLoggedIn) {
+
+            // navigue vers Home
             navController.navigate("home") {
                 popUpTo("login") { inclusive = true }
             }
@@ -122,21 +126,13 @@ fun LoginScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Box(
+                Image(
+                    painter = painterResource(id = R.drawable.logo), // ton logo
+                    contentDescription = "Logo",
                     modifier = Modifier
-                        .size(72.dp)
-                        .background(
-                            color = Color.White.copy(alpha = 0.25f),
-                            shape = RoundedCornerShape(24.dp)
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "LOGO",
-                        color = Color.White.copy(alpha = 0.95f),
-                        fontSize = 13.sp
-                    )
-                }
+                        .size(120.dp)                    // taille du logo
+                        .clip(CircleShape)               // rend le logo parfaitement rond
+                )
 
                 Text(
                     text = "Gestion de Congés",

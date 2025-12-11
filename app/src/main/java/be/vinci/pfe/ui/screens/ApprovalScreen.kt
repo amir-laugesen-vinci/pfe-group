@@ -12,11 +12,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import be.vinci.pfe.model.dto.LeaveDto
-import be.vinci.pfe.model.dto.LeaveTypeDto
 import be.vinci.pfe.ui.components.TimeOffToApproveItem
 import be.vinci.pfe.viewmodel.TimeOffViewModel
 import kotlinx.coroutines.launch
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import be.vinci.pfe.ui.theme.LeaveTypeColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -38,24 +38,17 @@ fun ApprovalScreen(
 
     var searchQuery by remember { mutableStateOf("") }
     val filteredRequests = remember(requests, searchQuery) {
-        if (searchQuery.isBlank()) requests
+        if (searchQuery.isBlank()) requests.sortedByDescending { it.dateFrom }
         else requests.filter {
             it.employeeName?.contains(searchQuery, ignoreCase = true) == true
         }
     }
 
-    // Génération dynamique des couleurs pour chaque type
+    // ⚡ Utilisation du singleton LeaveTypeColors pour les couleurs
     val typeColorMap = remember(leaveTypes) {
-        val colors = listOf(
-            Color(0xFF2196F3), Color(0xFFFF9800), Color(0xFF4CAF50), Color(0xFF9C27B0),
-            Color(0xFFFF5722), Color(0xFF795548), Color(0xFFE91E63), Color(0xFF607D8B),
-            Color(0xFF3F51B5), Color(0xFF00BCD4), Color(0xFF8BC34A), Color(0xFFFFEB3B),
-            Color(0xFFFFC107), Color(0xFF673AB7), Color(0xFF009688), Color(0xFFE64A19),
-            Color(0xFFCDDC39), Color(0xFF03A9F4)
-        )
-        leaveTypes.mapIndexed { index, type ->
-            type.name to colors[index % colors.size]
-        }.toMap()
+        val typeNames = leaveTypes.map { it.name ?: "Unknown" }
+        LeaveTypeColors.assignColorsToTypes(typeNames)
+        LeaveTypeColors.typeColorMap
     }
 
     LaunchedEffect(Unit) {

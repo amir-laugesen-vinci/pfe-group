@@ -9,8 +9,11 @@ import be.vinci.pfe.model.dto.SubordinateDto
 import be.vinci.pfe.repository.LeaveRepository
 import be.vinci.pfe.repository.LeaveTypeRepository
 import be.vinci.pfe.repository.ProfileRepository
+import be.vinci.pfe.ui.theme.LeaveTypeColors
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 class TimeOffViewModel(
@@ -20,8 +23,9 @@ class TimeOffViewModel(
 ) : ViewModel() {
 
     // --- State ---
-    private val _timeOffs = MutableStateFlow<List<LeaveDto>>(emptyList())
-    val timeOffs: StateFlow<List<LeaveDto>> = _timeOffs
+    val timeOffs: StateFlow<List<LeaveDto>> =
+        leaveRepository.getAllLeavesFlow()
+            .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     private val _employees = MutableStateFlow<List<SubordinateDto>>(emptyList())
     val employees: StateFlow<List<SubordinateDto>> = _employees
@@ -35,17 +39,6 @@ class TimeOffViewModel(
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error
 
-    private val _typeColorMap = mutableMapOf<String, Color>()
-    val typeColorMap: Map<String, Color> get() = _typeColorMap
-
-    private val typeColors = listOf(
-        Color(0xFF2196F3), Color(0xFFFF9800), Color(0xFF4CAF50), Color(0xFF9C27B0),
-        Color(0xFFFFC107), Color(0xFFF44336), Color(0xFF00BCD4), Color(0xFFE91E63),
-        Color(0xFF3F51B5), Color(0xFF8BC34A), Color(0xFFFF5722), Color(0xFF607D8B),
-        Color(0xFFCDDC39), Color(0xFF9E9E9E), Color(0xFF673AB7), Color(0xFF00FF00),
-        Color(0xFFFF00FF), Color(0xFF00FFFF)
-    )
-
     private var isInitialized = false
 
     fun initData() {
@@ -54,10 +47,11 @@ class TimeOffViewModel(
         viewModelScope.launch { loadAllData() }
     }
 
-    fun clearError() {
-        _error.value = null
-    }
+    fun clearError() { _error.value = null }
 
+    // ------------------------------------------------------------
+    // LOAD DATA
+    // ------------------------------------------------------------
     suspend fun loadAllData() {
         try {
             _loading.value = true
@@ -68,9 +62,9 @@ class TimeOffViewModel(
 
             _employees.value = employeesResult
             _leaveTypes.value = typesResult
-            _timeOffs.value = timeOffsResult.sortedByDescending { it.id }
 
-            assignColorsToTypes(typesResult.map { it.name ?: "Unknown" })
+            // --- assign colors via shared singleton ---
+            LeaveTypeColors.assignColorsToTypes(typesResult.map { it.name ?: "Unknown" })
 
         } catch (e: Exception) {
             _error.value = e.message ?: "Unknown error"
@@ -79,77 +73,58 @@ class TimeOffViewModel(
         }
     }
 
-    private fun assignColorsToTypes(types: List<String>) {
-        _typeColorMap.clear()
-        types.forEachIndexed { index, type ->
-            _typeColorMap[type] = typeColors[index % typeColors.size]
+    // ------------------------------------------------------------
+    // RIGHTS LOGIC
+    // ------------------------------------------------------------
+    private fun computeRightsForState(state: String?): Pair<Boolean, Boolean> {
+        return when (state) {
+            "confirm", "validate1" -> Pair(true, true)
+            "validate" -> Pair(false, true)
+            "refuse" -> Pair(true, false)
+            else -> Pair(false, false)
         }
     }
 
-    // --------------------
-    // Compute rights correctly
-    // --------------------
-    private fun computeRightsAfterAction(
-        leave: LeaveDto,
-        validationType: String,
-        isHR: Boolean
-    ): LeaveDto {
-
-        val canApprove: Boolean = when (leave.state) {
-            "confirm", "refuse" -> true
-            "validate1" -> true
-            else -> false
-        }
-
-        val canRefuse: Boolean = when (leave.state) {
-            "confirm", "validate1", "validate" -> true
-            else -> false
-        }
-
-
-        val canValidate = false
-
-        return leave.copy(
-            canApprove = canApprove,
-            canRefuse = canRefuse,
-            canValidate = canValidate
-        )
-    }
-
-
-    // --------------------
-    // Approve
-    // --------------------
+    // ------------------------------------------------------------
+    // APPROVE
+    // ------------------------------------------------------------
     suspend fun approve(timeOffId: Int): Boolean {
         return try {
             _loading.value = true
 
-            val leave = _timeOffs.value.firstOrNull { it.id == timeOffId }
+            val current = timeOffs.value.firstOrNull { it.id == timeOffId }
                 ?: throw IllegalStateException("Leave not found locally")
-            val leaveType = _leaveTypes.value.firstOrNull { it.id == leave.typeId }
+
+            val type = _leaveTypes.value.firstOrNull { it.id == current.typeId }
                 ?: throw IllegalStateException("Leave type not found locally")
 
             val isHR = profileRepository.isCurrentUserHR()
-            val requiresDoubleValidation = leaveType.validationType == "both"
+            val requiresDouble = type.validationType == "both"
 
             val newState = when {
-                isHR || !requiresDoubleValidation -> {
+                isHR || !requiresDouble -> {
                     leaveRepository.approveLeave(timeOffId)
                     "validate"
                 }
+                current.state != "validate" -> {
+                    leaveRepository.approveLeave(timeOffId)
+                    "validate1"
+                }
                 else -> {
-                    if (leave.state != "validate") {
-                        leaveRepository.approveLeave(timeOffId)
-                        "validate1"
-                    } else {
-                        leaveRepository.validateLeave(timeOffId)
-                        "validate"
-                    }
+                    leaveRepository.validateLeave(timeOffId)
+                    "validate"
                 }
             }
 
-            updateLocalLeave(timeOffId) {
-                computeRightsAfterAction(it.copy(state = newState), leaveType.validationType!!, isHR)
+            val empId = current.employeeId
+            if (empId != null) {
+                try {
+                    leaveRepository.refreshLeaves(empId)
+                } catch (_: Exception) {
+                    loadAllData()
+                }
+            } else {
+                loadAllData()
             }
 
             true
@@ -161,25 +136,25 @@ class TimeOffViewModel(
         }
     }
 
-    // --------------------
-    // Reject
-    // --------------------
+    // ------------------------------------------------------------
+    // REJECT
+    // ------------------------------------------------------------
     suspend fun reject(timeOffId: Int): Boolean {
         return try {
             _loading.value = true
 
-            val leave = _timeOffs.value.firstOrNull { it.id == timeOffId }
-                ?: throw IllegalStateException("Leave not found locally")
-            val leaveType = _leaveTypes.value.firstOrNull { it.id == leave.typeId }
-                ?: throw IllegalStateException("Leave type not found locally")
-
             leaveRepository.refuseLeave(timeOffId)
 
-            val isHR = profileRepository.isCurrentUserHR()
-            val newState = "refuse"
-
-            updateLocalLeave(timeOffId) {
-                computeRightsAfterAction(it.copy(state = newState), leaveType.validationType!!, isHR)
+            val current = timeOffs.value.firstOrNull { it.id == timeOffId }
+            val empId = current?.employeeId
+            if (empId != null) {
+                try {
+                    leaveRepository.refreshLeaves(empId)
+                } catch (_: Exception) {
+                    loadAllData()
+                }
+            } else {
+                loadAllData()
             }
 
             true
@@ -192,7 +167,7 @@ class TimeOffViewModel(
     }
 
     // --------------------
-    // Assign
+    // ASSIGN
     // --------------------
     suspend fun assign(
         employeeId: Int,
@@ -203,9 +178,24 @@ class TimeOffViewModel(
     ): Boolean {
         return try {
             _loading.value = true
-            val typeName = _leaveTypes.value.find { it.id == typeId }?.name ?: "Congé assigné"
-            leaveRepository.createLeave(employeeId, typeId, startDate, endDate, title, typeName)
-            loadAllData()
+
+            val typeName = _leaveTypes.value.find { it.id == typeId }?.name ?: "Leave"
+
+            leaveRepository.createLeave(
+                employeeId = employeeId,
+                typeId = typeId,
+                dateFrom = startDate,
+                dateTo = endDate,
+                name = title.ifBlank { typeName },
+                typeName = typeName
+            )
+
+            try {
+                leaveRepository.refreshLeaves(employeeId)
+            } catch (_: Exception) {
+                loadAllData()
+            }
+
             true
         } catch (e: Exception) {
             _error.value = e.message ?: "Unknown error"
@@ -215,14 +205,10 @@ class TimeOffViewModel(
         }
     }
 
-    // --------------------
-    // Update Dates
-    // --------------------
-    suspend fun updateDates(
-        leaveId: Int,
-        newStart: String,
-        newEnd: String
-    ): Boolean {
+    // ------------------------------------------------------------
+    // UPDATE DATES
+    // ------------------------------------------------------------
+    suspend fun updateDates(leaveId: Int, newStart: String, newEnd: String): Boolean {
         return try {
             _loading.value = true
 
@@ -237,31 +223,17 @@ class TimeOffViewModel(
                 return false
             }
 
-            updateLocalLeave(leaveId) { leave ->
-                leave.copy(
-                    dateFrom = newStart,
-                    dateTo = newEnd
-                )
-            }
+            val current = timeOffs.value.firstOrNull { it.id == leaveId }
+            current?.employeeId?.let {
+                leaveRepository.refreshLeaves(it)
+            } ?: loadAllData()
 
             true
-
         } catch (e: Exception) {
             _error.value = e.message ?: "Unknown error"
             false
         } finally {
             _loading.value = false
         }
-    }
-
-    // --------------------------------------------------------------------
-    // Internal helper
-    // --------------------------------------------------------------------
-
-    private fun updateLocalLeave(id: Int, transform: (LeaveDto) -> LeaveDto) {
-        val updated = _timeOffs.value.map { leave ->
-            if (leave.id == id) transform(leave) else leave
-        }
-        _timeOffs.value = updated
     }
 }

@@ -90,12 +90,16 @@ class TimeOffRequestViewModel(
                     // On cherche toutes les allocations liées à ce type
                     val linkedAllocations = activeAllocations.filter { it.leaveTypeId == type.id }
 
-                    // On somme les soldes (ex: Solde 2023 + Solde 2024)
+                    // On somme les soldes
                     val totalRemaining = linkedAllocations.sumOf { it.numberOfDays ?: 0.0 }
 
-                    // On crée un objet "virtuel" pour l'affichage
-                    // On prend l'ID de la première allocation trouvée, ou 0 si aucune
                     val baseId = linkedAllocations.firstOrNull()?.id ?: 0
+
+                    // --- LOGIQUE INTELLIGENTE ---
+                    // Si 'linkedAllocations' n'est pas vide, c'est que ce type FONCTIONNE par allocation (ex: Congés payés).
+                    // Donc même si totalRemaining == 0, c'est un "0" qui veut dire "Epuisé".
+                    // Sinon, c'est un type libre (ex: Maladie).
+                    val uiTag = if (linkedAllocations.isNotEmpty()) "has_allocation" else "no_allocation"
 
                     LeaveAllocationDto(
                         id = baseId,
@@ -103,8 +107,8 @@ class TimeOffRequestViewModel(
                         employeeName = employee.name,
                         leaveTypeId = type.id,
                         leaveTypeName = type.name,
-                        numberOfDays = totalRemaining, // Solde total combiné
-                        state = "virtual"
+                        numberOfDays = totalRemaining,
+                        state = uiTag // <--- ON UTILISE CE CHAMP POUR LE FILTRAGE UI
                     )
                 }
 

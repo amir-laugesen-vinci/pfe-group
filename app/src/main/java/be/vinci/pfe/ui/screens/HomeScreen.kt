@@ -3,11 +3,14 @@ package be.vinci.pfe.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.outlined.Logout
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -30,6 +33,14 @@ import org.threeten.bp.LocalDateTime
 import org.threeten.bp.ZoneId
 import org.threeten.bp.format.DateTimeFormatter
 import java.util.Locale
+import androidx.compose.ui.platform.LocalContext
+import be.vinci.pfe.PfeApplication
+import be.vinci.pfe.model.enums.Role
+import be.vinci.pfe.navigation.NavRoutes
+import be.vinci.pfe.ui.theme.LeaveTypeColors
+import be.vinci.pfe.worker.EmployeeLeavesPollingScheduler
+import be.vinci.pfe.worker.ManagerRequestsPollingScheduler
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -38,20 +49,25 @@ fun HomeScreen(
     navController: NavController,
     viewModel: HomeViewModel
 ) {
+    val context = LocalContext.current
 
     LaunchedEffect(Unit) {
         viewModel.initData()
+        EmployeeLeavesPollingScheduler.scheduleNext(context, delaySeconds = 10L)
+        ManagerRequestsPollingScheduler.scheduleNext(context, delaySeconds = 10L)
     }
-    // --- 1. ÉTATS DU VIEWMODEL ---
+    val appContainer = (context.applicationContext as PfeApplication).appContainer
+    val scope = rememberCoroutineScope()
     val allocations by viewModel.allocations.collectAsState()
     val rawTimeOffs by viewModel.timeOffs.collectAsState()
     val teamMembers by viewModel.teamMembers.collectAsState()
-    val viewedEmployee by viewModel.viewedEmployee.collectAsState() // null = Moi
+    val viewedEmployee by viewModel.viewedEmployee.collectAsState()
 
-    // État local pour le dialog
+    // ⚡ On observe l'utilisateur pour connaître son rôle
+    val currentUser by viewModel.currentUser.collectAsState()
+
     var selectedLeaveDetail by remember { mutableStateOf<BlockedPeriod?>(null) }
 
-    // --- 2. STYLE ---
     val primaryRed = Color(0xFFC9372E)
     val backgroundGray = Color(0xFFF4F6F8)
 
@@ -62,7 +78,6 @@ fun HomeScreen(
         colors = listOf(primaryRed, Color(0xFFE57373))
     )
 
-    // --- 3. PRÉPARATION DONNÉES CALENDRIER ---
     val calendarPeriods = remember(rawTimeOffs) {
         val formatterWithTime = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
         val apiFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
@@ -83,15 +98,9 @@ fun HomeScreen(
             val end = parseDate(leave.dateTo)
             if (start == null || end == null) return@mapNotNull null
 
-            val colorInt = when (leave.state) {
-                "validate" -> Color(0xFF4CAF50).toArgb()
-                "validate1" -> Color(0xFF2196F3).toArgb()
-                "confirm" -> Color(0xFFFF9800).toArgb()
-                "refuse" -> Color(0xFFF44336).toArgb()
-                else -> Color.Gray.toArgb()
-            }
+            val typeColor = LeaveTypeColors.typeColorMap[leave.typeName] ?: Color.Gray
             BlockedPeriod(
-                start, end, colorInt, leave.id,
+                start, end, typeColor.toArgb(), leave.id,
                 leave.typeName ?: "Leave",
                 leave.state ?: "Unknown",
                 leave.name
@@ -118,9 +127,37 @@ fun HomeScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // --- A. SÉLECTEUR D'EMPLOYÉ ---
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 25.dp, end = 10.dp), // 👈 petit décalage depuis le haut et le bord droit
+            horizontalArrangement = Arrangement.End
+        ) {
+            Surface(
+                shape = CircleShape,
+                color = Color.White,
+                shadowElevation = 2.dp
+            ) {
+                IconButton(
+                    onClick = {
+                        scope.launch {
+                            // viewModel.resetForLogout() si tu l'as
+                            appContainer.authRepository.logout()
+                            navController.navigate(NavRoutes.LOGIN) {
+                                popUpTo(NavRoutes.HOME) { inclusive = true }
+                            }
+                        }
+                    },
+                    modifier = Modifier.size(32.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Logout,
+                        contentDescription = "Se déconnecter",
+                        tint = Color(0xFFD32F2F) // rouge
+                    )
+                }
+            }
+        }
         if (teamMembers.isNotEmpty()) {
             EmployeeSelector(
                 teamMembers = teamMembers,
@@ -131,7 +168,6 @@ fun HomeScreen(
             )
         }
 
-        // --- B. CARTE SOLDE ---
         Card(
             elevation = CardDefaults.cardElevation(8.dp),
             shape = RoundedCornerShape(24.dp),
@@ -153,35 +189,59 @@ fun HomeScreen(
 
                     if (allocations.isNotEmpty() && selectedAllocation != null) {
                         val currentAlloc = selectedAllocation!!
-
-                        ExposedDropdownMenuBox(
-                            expanded = expanded,
-                            onExpandedChange = { expanded = !expanded },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
+                        val commonColors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = Color.White,
+                            unfocusedBorderColor = Color.White.copy(alpha = 0.5f),
+                            focusedContainerColor = Color.White.copy(alpha = 0.1f),
+                            unfocusedContainerColor = Color.Transparent,
+                            disabledContainerColor = Color.Transparent,
+                            disabledBorderColor = Color.White.copy(alpha = 0.5f),
+                            disabledTextColor = Color.White
+                        )
+                        val commonTextStyle = LocalTextStyle.current.copy(fontWeight = FontWeight.Bold, color = Color.White)
+                        val commonShape = RoundedCornerShape(16.dp)
+                        if (allocations.size > 1) {
+                            ExposedDropdownMenuBox(
+                                expanded = expanded,
+                                onExpandedChange = { expanded = !expanded },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                OutlinedTextField(
+                                    value = currentAlloc.type,
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    trailingIcon = {
+                                        ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
+                                    },
+                                    modifier = Modifier.menuAnchor().fillMaxWidth(),
+                                    shape = commonShape,
+                                    textStyle = commonTextStyle,
+                                    colors = commonColors
+                                )
+                                ExposedDropdownMenu(
+                                    expanded = expanded,
+                                    onDismissRequest = { expanded = false }
+                                ) {
+                                    allocations.forEach { allocation ->
+                                        DropdownMenuItem(
+                                            text = { Text(allocation.type) },
+                                            onClick = { selectedAllocation = allocation; expanded = false }
+                                        )
+                                    }
+                                }
+                            }
+                        } else {
                             OutlinedTextField(
                                 value = currentAlloc.type,
                                 onValueChange = {},
                                 readOnly = true,
-                                trailingIcon = { Icon(Icons.Default.DateRange, null, tint = Color.White) },
-                                modifier = Modifier.menuAnchor().fillMaxWidth(),
-                                shape = RoundedCornerShape(16.dp),
-                                textStyle = LocalTextStyle.current.copy(fontWeight = FontWeight.Bold, color = Color.White),
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedBorderColor = Color.White,
-                                    unfocusedBorderColor = Color.White.copy(alpha = 0.5f),
-                                    focusedContainerColor = Color.White.copy(alpha = 0.1f),
-                                    unfocusedContainerColor = Color.Transparent
-                                )
+                                enabled = false,
+                                trailingIcon = null,
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = commonShape,
+                                textStyle = commonTextStyle,
+                                colors = commonColors
                             )
-                            ExposedDropdownMenu(expanded, { expanded = false }) {
-                                allocations.forEach { allocation ->
-                                    DropdownMenuItem(
-                                        text = { Text(allocation.type) },
-                                        onClick = { selectedAllocation = allocation; expanded = false }
-                                    )
-                                }
-                            }
                         }
                         Spacer(modifier = Modifier.height(20.dp))
                         Card(
@@ -208,10 +268,8 @@ fun HomeScreen(
             }
         }
 
-        // --- C. BOUTONS D'ACTION ---
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-
-            // 1. Bouton Principal
+            // 2. Bouton Principal
             if (viewedEmployee == null) {
                 // Mode "Moi" -> Faire une demande
                 Button(
@@ -250,21 +308,26 @@ fun HomeScreen(
                 }
             }
 
-            // 2. Boutons Secondaires
+            // 3. Boutons Secondaires
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Bouton Assign (Visible seulement si on est sur Moi)
+                // Bouton Assign (Visible seulement si on est sur Moi ET Manager/RH)
                 if (viewedEmployee == null) {
-                    OutlinedButton(
-                        onClick = { navController.navigate("assign-time-off") },
-                        modifier = Modifier.weight(1f).height(50.dp),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = primaryRed),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, primaryRed.copy(alpha = 0.5f))
-                    ) {
-                        Text("Assign", fontWeight = FontWeight.SemiBold)
+                    val role = currentUser?.role
+
+                    // ⚡ CONDITION DE VISIBILITÉ
+                    if (role == Role.MANAGER || role == Role.HR) {
+                        OutlinedButton(
+                            onClick = { navController.navigate("assign-time-off") },
+                            modifier = Modifier.weight(1f).height(50.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = primaryRed),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, primaryRed.copy(alpha = 0.5f))
+                        ) {
+                            Text("Assign", fontWeight = FontWeight.SemiBold)
+                        }
                     }
                 }
 
@@ -280,7 +343,6 @@ fun HomeScreen(
                 }
             }
 
-            // 3. Bouton "View Team Schedule" (Si Manager)
             if (teamMembers.isNotEmpty()) {
                 OutlinedButton(
                     onClick = { navController.navigate("team_schedule") },
@@ -296,7 +358,6 @@ fun HomeScreen(
             }
         }
 
-        // --- D. CALENDRIER ---
         Card(
             elevation = CardDefaults.cardElevation(2.dp),
             shape = RoundedCornerShape(20.dp),
@@ -318,11 +379,6 @@ fun HomeScreen(
             )
         }
 
-        // --- E. LISTE ---
-        val listTitle = if (viewedEmployee == null) "Recent Requests" else "${viewedEmployee!!.name}'s Requests"
-        Text(listTitle, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(vertical = 8.dp))
-
-        // Navigation vers l’écran ApprovalScreen
         Button(
             onClick = { navController.navigate("My-History") },
             modifier = Modifier
@@ -331,7 +387,7 @@ fun HomeScreen(
             shape = RoundedCornerShape(12.dp),
             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFC9372E))
         ) {
-            Text("Voir History", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Text("See History", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
         }
 
         Text("Recent Requests", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(vertical = 8.dp))
@@ -339,32 +395,33 @@ fun HomeScreen(
             Text("No recent requests.", color = Color.Gray, modifier = Modifier.padding(bottom = 32.dp))
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                rawTimeOffs.sortedByDescending { it.dateFrom }.forEach { TimeOffItem(it) }
+                rawTimeOffs.sortedByDescending { it.id }.forEach { leave ->
+                    val typeColor = LeaveTypeColors.typeColorMap[leave.typeName] ?: Color(0xFFC9372E)
+                    TimeOffItem(timeOff = leave, typeColorOverride = typeColor)
+                }
             }
             Spacer(Modifier.height(80.dp))
         }
     }
 
-    // --- F. DIALOG DÉTAILS ---
     if (selectedLeaveDetail != null) {
         val leave = selectedLeaveDetail!!
         val displayFormatter = remember { DateTimeFormatter.ofPattern("EEEE, MMMM d, yyyy", Locale.ENGLISH) }
 
         AlertDialog(
             onDismissRequest = { selectedLeaveDetail = null },
-            icon = { Icon(Icons.Default.DateRange, null, tint = Color(leave.colorInt)) },
+            icon = { Icon(Icons.Default.DateRange, null, tint = LeaveTypeColors.typeColorMap[leave.typeName] ?: Color(0xFFC9372E)) },
             title = {
                 Text(text = leave.typeName, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    // Statut
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Status: ", style = MaterialTheme.typography.bodyLarge)
                         Text(
                             text = when (leave.status) {
                                 "validate" -> "Approved"
-                                "validate1" -> "Approved (Level 1)"
+                                "validate1" -> "Partially approved"
                                 "confirm" -> "Pending"
                                 "refuse" -> "Refused"
                                 else -> leave.status
@@ -375,7 +432,6 @@ fun HomeScreen(
                         )
                     }
                     HorizontalDivider()
-                    // Dates
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("From:", style = MaterialTheme.typography.labelMedium, color = Color.Gray)
                         Text(leave.start.format(displayFormatter), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
@@ -383,7 +439,6 @@ fun HomeScreen(
                         Text("To:", style = MaterialTheme.typography.labelMedium, color = Color.Gray)
                         Text(leave.end.format(displayFormatter), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
                     }
-                    // Motif
                     if (!leave.description.isNullOrEmpty() && leave.description != "null") {
                         Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFF5F5F5)), modifier = Modifier.fillMaxWidth()) {
                             Text(
@@ -421,8 +476,8 @@ fun DataStatItem(label: String, value: String, valueColor: Color) {
 
 fun formatDays(value: Double): String {
     return if (value % 1.0 == 0.0) {
-        value.toInt().toString() // "20"
+        value.toInt().toString()
     } else {
-        value.toString() // "0.5"
+        value.toString()
     }
 }

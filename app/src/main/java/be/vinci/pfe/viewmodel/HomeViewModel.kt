@@ -13,14 +13,18 @@ import be.vinci.pfe.model.dto.LeaveAllocationDto
 import be.vinci.pfe.repository.LeaveAllocationRepository
 import be.vinci.pfe.model.enums.Role
 import be.vinci.pfe.repository.LeaveRepository
+import be.vinci.pfe.repository.LeaveTypeRepository
 import be.vinci.pfe.repository.ProfileRepository
 import org.threeten.bp.LocalDate
 import org.threeten.bp.format.DateTimeFormatter
+import androidx.compose.ui.graphics.Color
+import be.vinci.pfe.ui.theme.LeaveTypeColors
 
 class HomeViewModel(
     private val leaveRepository: LeaveRepository,
     private val profileRepository: ProfileRepository,
-    private val leaveAllocationRepository: LeaveAllocationRepository
+    private val leaveAllocationRepository: LeaveAllocationRepository,
+    private val leaveTypeRepository: LeaveTypeRepository
 ) : ViewModel() {
 
     // --- Structures de données ---
@@ -30,9 +34,15 @@ class HomeViewModel(
     )
 
     // --- ÉTATS UI ---
+
+    // 1. CHANGEMENT CRITIQUE : On expose l'utilisateur courant en StateFlow pour l'UI
+    private val _currentUser = MutableStateFlow<EmployeeDto?>(null)
+    val currentUser = _currentUser.asStateFlow()
+
     private val _allocations = MutableStateFlow<List<Allocation>>(emptyList())
     val allocations = _allocations.asStateFlow()
     private var rawAllocations: List<LeaveAllocationDto> = emptyList()
+
     private val _timeOffs = MutableStateFlow<List<LeaveDto>>(emptyList())
     val timeOffs = _timeOffs.asStateFlow()
 
@@ -48,95 +58,154 @@ class HomeViewModel(
     private val _errorMessage = MutableStateFlow<String?>(null)
     val errorMessage = _errorMessage.asStateFlow()
 
-    private var currentUser: EmployeeDto? = null
+    private var initializedForUserId: Int? = null
 
-    private var areFlowsStarted = false
+    val typeColorMap: Map<String, Color> get() = LeaveTypeColors.typeColorMap
 
+    private fun assignColorsToTypes(types: List<String>) {
+        LeaveTypeColors.assignColorsToTypes(types)
+    }
+
+    // ------------------------------------------------------------
+    // INIT
+    // ------------------------------------------------------------
     fun initData() {
-        // Note : On retire le "if (isInitialized) return" global
-
         viewModelScope.launch {
+            // 1. On récupère l'employé courant (lié à la session actuelle)
             val employee = profileRepository.getCurrentEmployee() ?: return@launch
-            currentUser = employee
 
-            // --- PARTIE 1 : ÉCOUTE CONTINUE (Une seule fois) ---
-            if (!areFlowsStarted) {
-                areFlowsStarted = true
+            // On utilise userId si dispo, sinon l'id d'employé
+            val currentUserId = employee.userId ?: employee.id
 
-                // Écoute des congés (DB -> UI)
-                launch {
-                    leaveRepository.getLeavesFlow(employee.id).collect { leavesList ->
-                        processLeaves(leavesList)
-                    }
-                }
+            // 2. Si on a déjà initialisé ce ViewModel pour CE user → on ne refait rien
+            if (initializedForUserId == currentUserId) {
+                return@launch
             }
 
-            // --- PARTIE 2 : RAFRAÎCHISSEMENT (À chaque passage) ---
-            // On veut recharger les données fraîches du serveur à chaque visite
+            // 3. Nouveau user → on marque comme initialisé pour lui
+            initializedForUserId = currentUserId
 
-            launch {
-                try {
-                    leaveAllocationRepository.refreshAllocations(employee.id)
+            // (Optionnel mais propre : reset visuel pour éviter un clignotement d'ancien user)
+            _currentUser.value = null
+            _allocations.value = emptyList()
+            rawAllocations = emptyList()
+            _timeOffs.value = emptyList()
+            _teamMembers.value = emptyList()
+            _teamSchedules.value = emptyList()
+            _viewedEmployee.value = null
+            _errorMessage.value = null
 
-                    rawAllocations = leaveAllocationRepository.getAllocationsByEmployee(employee.id)
-
-                    if (_timeOffs.value.isNotEmpty()) {
-                        _allocations.value = calculateRealAllocations(_timeOffs.value, rawAllocations)
-                    }
-                } catch (e: Exception) {
-                    Log.e("HomeVM", "Erreur refresh allocations", e)
-                }
+            try {
+                // 4. Chargement des types de congés (utile une fois mais pas grave si re-appelé)
+                leaveTypeRepository.getAllLeaveTypes()
+            } catch (e: Exception) {
+                Log.e("HomeVM", "Erreur types", e)
             }
 
-            // Refresh Congés (API -> DB)
-            launch {
-                leaveRepository.refreshLeaves(employee.id)
+            // 5. On met à jour l'utilisateur courant
+            _currentUser.value = employee
+
+            // 6. On charge les données pour CET employé
+            launch { refreshAllocationsInternal(employee.id) }
+            launch { refreshLeavesInternal(employee.id) }
+            launch { loadTeamInternal() }
+        }
+    }
+    fun resetForLogout() {
+        initializedForUserId = null
+        _currentUser.value = null
+        _allocations.value = emptyList()
+        rawAllocations = emptyList()
+        _timeOffs.value = emptyList()
+        _teamMembers.value = emptyList()
+        _teamSchedules.value = emptyList()
+        _viewedEmployee.value = null
+        _errorMessage.value = null
+    }
+
+
+
+
+    private suspend fun refreshAllocationsInternal(employeeId: Int) {
+        try {
+            leaveAllocationRepository.refreshAllocations(employeeId)
+            rawAllocations = leaveAllocationRepository.getAllocationsByEmployee(employeeId)
+
+            if (_timeOffs.value.isNotEmpty()) {
+                _allocations.value = calculateRealAllocations(_timeOffs.value, rawAllocations)
             }
-            // Mon équipe
-            launch {
-                try {
-                    Log.d("mylog", "GETTING SUBORDINATES IN REPO")
-                    val subordinates = profileRepository.getMySubordinates()
-                    if (subordinates.size > 0) {
-                        _teamMembers.value = subordinates.map { sub ->
-                            EmployeeDto(
-                                id = sub.employeeId,
-                                name = sub.name,
-                                jobTitle = sub.jobTitle,
-                                workEmail = null,
-                                workPhone = null,
-                                mobilePhone = null,
-                                manager = null,
-                                department = null,
-                                imageBase64 = null,
-                                userId = null,
-                                jobId = null,
-                                isManager = true,
-                                leaveManagerId = 0,
-                                role = Role.EMPLOYEE // PAR DEFAUT CAR PAS IMPORTANT
-                            )
-                        }
-                    }
-                } catch (e: Exception) {
-                    _errorMessage.value = "Erreur chargement équipe"
-                }
-            }
+        } catch (e: Exception) {
+            Log.e("HomeVM", "Alloc error", e)
         }
     }
 
+    private suspend fun refreshLeavesInternal(employeeId: Int) {
+        try {
+            leaveRepository.refreshLeaves(employeeId)
+            val leaves = leaveRepository.getLeavesByEmployee(employeeId)
+            processLeaves(leaves)
+        } catch (e: Exception) {
+            Log.e("HomeVM", "Leaves error", e)
+        }
+    }
+
+    private suspend fun loadTeamInternal() {
+        try {
+            Log.d("mylog", "GETTING SUBORDINATES IN REPO")
+            val subordinates = profileRepository.getMySubordinates()
+
+            if (subordinates.isNotEmpty()) {
+                // 3. Utilisation de _currentUser.value?.id pour le filtre
+                val currentId = _currentUser.value?.id
+
+                _teamMembers.value = subordinates
+                    .filter { it.employeeId != currentId } // Filtre appliqué ici
+                    .map { sub ->
+                        EmployeeDto(
+                            id = sub.employeeId,
+                            name = sub.name,
+                            jobTitle = sub.jobTitle,
+                            workEmail = null,
+                            workPhone = null,
+                            mobilePhone = null,
+                            manager = null,
+                            department = null,
+                            imageBase64 = null,
+                            userId = null,
+                            jobId = null,
+                            isManager = true,
+                            leaveManagerId = 0,
+                            role = Role.EMPLOYEE
+                        )
+                    }
+            }
+        } catch (e: Exception) {
+            _errorMessage.value = "Erreur chargement équipe"
+        }
+    }
+
+    // ------------------------------------------------------------
+    // PROCESS LEAVES
+    // ------------------------------------------------------------
     private fun processLeaves(leavesListDto: List<LeaveDto>) {
         val today = LocalDate.now()
         val formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
 
         _allocations.value = calculateRealAllocations(leavesListDto, rawAllocations)
 
-        // 2. ENSUITE, on filtre pour l'affichage de la liste "Recent Requests" (Futur uniquement)
+        val typeNames = leavesListDto.map { it.typeName ?: "Unknown" }
+        assignColorsToTypes(typeNames)
+
+        if (_viewedEmployee.value != null) {
+            return
+        }
+
         val filteredAndSortedLeaves = leavesListDto
             .filter { leave ->
                 try {
                     if (leave.dateTo != null) {
                         val endDate = LocalDate.parse(leave.dateTo, formatter)
-                        !endDate.isBefore(today) // On garde uniquement ce qui n'est pas fini
+                        !endDate.isBefore(today)
                     } else {
                         false
                     }
@@ -155,29 +224,27 @@ class HomeViewModel(
         _timeOffs.value = filteredAndSortedLeaves
         _errorMessage.value = null
     }
+
+    // ------------------------------------------------------------
+    // REMAINDER OF FILE
+    // ------------------------------------------------------------
     private fun calculateRealAllocations(
         leaves: List<LeaveDto>,
         allocations: List<LeaveAllocationDto>
     ): List<Allocation> {
 
-        // 1. Filtrer les allocations valides uniquement
         val validAllocations = allocations.filter {
-            // Garder uniquement 'validate' et ceux qui ont des jours > 0
             (it.state == "validate" || it.state == "validate1") && (it.numberOfDays ?: 0.0) > 0.0
         }
 
-        // Si aucune allocation, on retourne vide (ou une liste par défaut si vous préférez)
         if (validAllocations.isEmpty()) return emptyList()
 
-        // 2. Pour chaque allocation, calculer ce qui a été consommé
         return validAllocations.map { allocation ->
             val typeId = allocation.leaveTypeId
 
-            // Somme des jours pris pour ce type spécifique
             val daysTaken = leaves
                 .filter { leave ->
                     leave.typeId == typeId &&
-                            // On compte tout sauf les refusés/annulés
                             (leave.state == "confirm" || leave.state == "validate" || leave.state == "validate1")
                 }
                 .sumOf { it.numberOfDays ?: 0.0 }
@@ -185,7 +252,6 @@ class HomeViewModel(
             val total = allocation.numberOfDays ?: 0.0
             val remaining = total - daysTaken
 
-            // Mapping vers votre objet UI 'Allocation'
             Allocation(
                 type = allocation.leaveTypeName ?: "Autre",
                 remaining = remaining,
@@ -193,9 +259,7 @@ class HomeViewModel(
             )
         }
     }
-    /**
-     * Charge les congés de toute l'équipe pour la vue Planning.
-     */
+
     fun loadTeamSchedule() {
         viewModelScope.launch {
             try {
@@ -204,8 +268,6 @@ class HomeViewModel(
 
                 val schedules = mutableListOf<EmployeeSchedule>()
 
-                // Pour chaque membre, on récupère ses congés
-                // Note : Pour une grosse équipe, il vaudrait mieux une méthode API dédiée "getLeavesForTeam"
                 members.forEach { member ->
                     val leaves = leaveRepository.getLeavesByEmployee(member.id)
                     schedules.add(EmployeeSchedule(member, leaves))
@@ -220,11 +282,17 @@ class HomeViewModel(
 
     fun switchCalendarTo(targetEmployee: EmployeeDto?) {
         _viewedEmployee.value = targetEmployee
-        val targetId = targetEmployee?.id ?: currentUser?.id
+        // Si targetEmployee est null, on revient sur currentUser
+        val targetId = targetEmployee?.id ?: _currentUser.value?.id
+
         if (targetId != null) {
-            viewModelScope.launch { fetchLeavesFor(targetId) }
+            viewModelScope.launch {
+                fetchLeavesFor(targetId)
+                refreshAllocationsInternal(targetId)
+            }
         }
     }
+
     private suspend fun fetchLeavesFor(employeeId: Int) {
         try {
             _errorMessage.value = null
@@ -242,7 +310,11 @@ class HomeViewModel(
                     } catch (e: Exception) { false }
                 }
                 .sortedByDescending { leave ->
-                    try { LocalDate.parse(leave.dateFrom, formatter) } catch (e: Exception) { LocalDate.MIN }
+                    try {
+                        LocalDate.parse(leave.dateFrom, formatter)
+                    } catch (e: Exception) {
+                        LocalDate.MIN
+                    }
                 }
 
             _timeOffs.value = processedLeaves

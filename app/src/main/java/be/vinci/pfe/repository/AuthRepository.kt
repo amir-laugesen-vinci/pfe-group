@@ -1,6 +1,5 @@
 package be.vinci.pfe.repository
 
-import android.util.Log
 import be.vinci.pfe.db.AppDatabase
 import be.vinci.pfe.db.entity.UserEntity
 import be.vinci.pfe.model.dto.AuthSessionDto
@@ -8,17 +7,22 @@ import be.vinci.pfe.model.dto.UserDto
 import be.vinci.pfe.service.api.AuthApiService
 import be.vinci.pfe.service.api.ProfileApiService
 import be.vinci.pfe.service.local.SecureStorageService
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 class AuthRepository(
     private val authApiService: AuthApiService,
     private val secureStorageService: SecureStorageService,
     private val profileApiService: ProfileApiService,
-    private val db: AppDatabase
+    private val db: AppDatabase,
 ) {
 
     /**
      * Tente un login sur Odoo.
-     * Si OK : on stocke les credentials localement et on renvoie la session.
+     * Si OK :
+     *  - on reset la DB locale (pour éviter de garder les données d'un autre user)
+     *  - on stocke les credentials
+     *  - on insère le user dans la DB
      * Si KO : on renvoie null.
      */
     suspend fun login(email: String, password: String): AuthSessionDto? {
@@ -32,6 +36,12 @@ class AuthRepository(
             return null
         }
 
+        // 🔴 TRÈS IMPORTANT :
+        // Nouveau login = potentiellement nouvel utilisateur
+        // ⇒ on wipe complètement la DB locale pour ne garder AUCUNE donnée de l'ancien user.
+        resetLocalData()
+
+        // Stocker les credentials du NOUVEL utilisateur
         secureStorageService.saveCredentials(
             uid = session.uid,
             login = session.login,
@@ -39,9 +49,9 @@ class AuthRepository(
         )
 
         // Get user infos
-        val user : UserDto = profileApiService.getCurrentUser(session.uid, password)
+        val user: UserDto = profileApiService.getCurrentUser(session.uid, password)
 
-        val userInDb : UserEntity = UserEntity(
+        val userInDb = UserEntity(
             session.uid,
             user.name,
             session.login,
@@ -66,9 +76,30 @@ class AuthRepository(
         )
     }
 
+    /**
+     * Reset complet de la base locale.
+     * Utilisé :
+     * - au login (pour repartir sur une base propre)
+     * - au logout (via logout())
+     */
+    suspend fun resetLocalData() {
+        withContext(Dispatchers.IO) {
+            db.clearAllTables()
+        }
+    }
+
     fun getStoredPassword(): String? = secureStorageService.getPassword()
 
-    fun logout() {
+    /**
+     * Déconnexion :
+     * - wipe la DB
+     * - efface les credentials
+     */
+    suspend fun logout() {
+        // 1) wipe DB
+        resetLocalData()
+
+        // 2) clear credentials / session
         secureStorageService.clear()
     }
 }
