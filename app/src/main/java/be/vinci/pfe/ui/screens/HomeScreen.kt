@@ -332,14 +332,18 @@ fun HomeScreen(
                 }
 
                 // Bouton Approve
-                OutlinedButton(
-                    onClick = { navController.navigate("approval") },
-                    modifier = Modifier.weight(1f).height(50.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = primaryRed),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, primaryRed.copy(alpha = 0.5f))
-                ) {
-                    Text("Approve", fontWeight = FontWeight.SemiBold)
+                if(currentUser?.role != Role.EMPLOYEE){
+                    OutlinedButton(
+                        onClick = { navController.navigate("approval") },
+                        modifier = Modifier.weight(1f).height(50.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = primaryRed),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, primaryRed.copy(alpha = 0.5f))
+                    ){if(currentUser?.role == Role.LEAD)
+                        Text("My team requests", fontWeight = FontWeight.SemiBold)
+                    else
+                        Text("Approve", fontWeight = FontWeight.SemiBold)
+                    }
                 }
             }
 
