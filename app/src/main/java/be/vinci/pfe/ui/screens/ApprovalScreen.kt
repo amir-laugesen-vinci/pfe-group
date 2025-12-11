@@ -38,7 +38,7 @@ fun ApprovalScreen(
 
     var searchQuery by remember { mutableStateOf("") }
     val filteredRequests = remember(requests, searchQuery) {
-        if (searchQuery.isBlank()) requests
+        if (searchQuery.isBlank()) requests.sortedByDescending { it.dateFrom }
         else requests.filter {
             it.employeeName?.contains(searchQuery, ignoreCase = true) == true
         }

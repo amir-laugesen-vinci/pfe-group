@@ -17,7 +17,10 @@ interface LeaveDao {
     suspend fun insertOrUpdate(list: List<LeaveEntity>)
 
     @Query("SELECT * FROM leaves WHERE employeeId = :employeeId ORDER BY remoteId DESC")
-    fun getLeavesByEmployee(employeeId: Int): Flow<List<LeaveEntity>>
+    fun getLeavesByEmployeeFlow(employeeId: Int): Flow<List<LeaveEntity>>
+
+    @Query("SELECT * FROM leaves WHERE employeeId = :employeeId ORDER BY remoteId DESC")
+    fun getLeavesByEmployee(employeeId: Int): List<LeaveEntity>
 
     @Query("DELETE FROM leaves WHERE syncStatus = :status")
     suspend fun deleteByStatus(status: SyncStatus)
@@ -50,4 +53,6 @@ interface LeaveDao {
     @Query("SELECT * FROM leaves")
     fun getAllLeavesFlow(): Flow<List<LeaveEntity>>
 
+    @Query("DELETE FROM leaves WHERE syncStatus = :status AND employeeId = :employeeId")
+    suspend fun deleteByStatusForEmployee(status: SyncStatus, employeeId: Int)
 }

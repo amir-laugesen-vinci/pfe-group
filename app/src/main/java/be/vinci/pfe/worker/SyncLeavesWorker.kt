@@ -29,13 +29,13 @@ class SyncLeavesWorker(
             repository.syncPendingLeaves()
 
             Log.d("SyncWorker", "Synchronisation terminée avec succès.")
-            showSyncNotification("Synchronisation réussie")
+            showSyncNotification("Synchronisation réussie", false)
             Result.success()
 
 
         } catch (e: Exception) {
             Log.e("SyncWorker", "Erreur synchro. Tentative #${runAttemptCount + 1}", e)
-            showSyncNotification(e.message)
+            showSyncNotification(e.message, true)
             // 3. En cas d'erreur (réseau...), on demande à Android de réessayer plus tard
             // On peut limiter le nombre d'essais si on veut
             if (runAttemptCount < 1) {
@@ -45,7 +45,7 @@ class SyncLeavesWorker(
             }
         }
     }
-    private fun showSyncNotification(msg: String?) {
+    private fun showSyncNotification(msg: String?, isError: Boolean) {
         val channelId = "leaves_sync_error"
         val notificationManager =
             applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -54,7 +54,7 @@ class SyncLeavesWorker(
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 channelId,
-                "Erreurs de synchronisation",
+                if (isError) "Error when synchronising leaves" else "Synchronisation Successful !",
                 NotificationManager.IMPORTANCE_HIGH
             )
             notificationManager.createNotificationChannel(channel)
@@ -62,7 +62,7 @@ class SyncLeavesWorker(
 
         val notification = NotificationCompat.Builder(applicationContext, channelId)
             .setSmallIcon(R.drawable.logo) // remplace par ton icône
-            .setContentTitle("Erreur when synchronizing leaves")
+            .setContentTitle(if (isError) "Error when synchronising leaves" else "Synchronisation Successful !")
             .setContentText(msg
                 ?.removePrefix("org.apache.xmlrpc.XmlRpcException: ")
                 ?.removePrefix("java.lang.IllegalStateException: "))
