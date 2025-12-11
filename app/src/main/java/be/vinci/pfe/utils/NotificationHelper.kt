@@ -3,12 +3,15 @@ package be.vinci.pfe.utils
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import be.vinci.pfe.MainActivity
 import be.vinci.pfe.R
 
 object NotificationHelper {
@@ -41,30 +44,39 @@ object NotificationHelper {
         notificationId: Int = System.currentTimeMillis().toInt()
     ) {
 
-        // 🔒 1. Vérifier la permission (Android 13+)
+        // Vérifier la permission Android 13+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val hasPermission = ContextCompat.checkSelfPermission(
                 context,
                 Manifest.permission.POST_NOTIFICATIONS
             ) == PackageManager.PERMISSION_GRANTED
 
-            if (!hasPermission) {
-                // Si la permission est refusée → pas de notif → pas d'erreur
-                return
-            }
+            if (!hasPermission) return
         }
 
-        // 🔔 2. Construire la notification
+        // 👉 1. Intent vers la MainActivity (HomeScreen après navigation)
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+        }
+
+        // 👉 2. PendingIntent pour ouvrir l'app en cliquant sur la notif
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            0,
+            intent,
+            PendingIntent.FLAG_IMMUTABLE
+        )
+
+        // 👉 3. Construire la notification
         val builder = NotificationCompat.Builder(context, CHANNEL_ID_LEAVES)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentTitle(title)
             .setContentText(message)
+            .setContentIntent(pendingIntent)   // ← ouvre HomeScreen au clic
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
 
-        // 📣 3. L'envoyer
-        with(NotificationManagerCompat.from(context)) {
-            notify(notificationId, builder.build())
-        }
+        // 👉 4. Envoyer la notif
+        NotificationManagerCompat.from(context).notify(notificationId, builder.build())
     }
 }
