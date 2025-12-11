@@ -1,5 +1,7 @@
 package be.vinci.pfe.model.dto
 
+import be.vinci.pfe.db.entity.SyncStatus
+
 /**
  * Représente un congé Odoo (hr.leave).
  */
@@ -19,5 +21,6 @@ data class LeaveDto(
     val remainingAlloc: Int,
     val canValidate: Boolean,
     val canApprove: Boolean,
-    val canRefuse: Boolean
+    val canRefuse: Boolean,
+    val syncStatus: SyncStatus? = null
 )

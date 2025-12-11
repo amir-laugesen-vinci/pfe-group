@@ -10,7 +10,9 @@ import be.vinci.pfe.repository.LeaveRepository
 import be.vinci.pfe.repository.LeaveTypeRepository
 import be.vinci.pfe.repository.ProfileRepository
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 class TimeOffViewModel(
@@ -21,7 +23,8 @@ class TimeOffViewModel(
 
     // --- State ---
     private val _timeOffs = MutableStateFlow<List<LeaveDto>>(emptyList())
-    val timeOffs: StateFlow<List<LeaveDto>> = _timeOffs
+    val timeOffs: StateFlow<List<LeaveDto>> = leaveRepository.getAllLeavesFlow()
+        .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     private val _employees = MutableStateFlow<List<SubordinateDto>>(emptyList())
     val employees: StateFlow<List<SubordinateDto>> = _employees

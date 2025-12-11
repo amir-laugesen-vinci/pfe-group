@@ -43,5 +43,6 @@ fun LeaveEntity.toDto() = LeaveDto(
     remainingAlloc = remainingAlloc,
     canValidate = canValidate,
     canRefuse = canRefuse,
-    canApprove = canApprove
+    canApprove = canApprove,
+    syncStatus = syncStatus
 )

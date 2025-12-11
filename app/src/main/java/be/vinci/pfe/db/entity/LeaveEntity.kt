@@ -28,4 +28,4 @@ data class LeaveEntity(
     val halfDayPeriod: String? = null
 )
 
-enum class SyncStatus { SYNCED, TO_ADD, TO_UPDATE, TO_DELETE, TO_APPROVE, TO_REFUSE }
+enum class SyncStatus { SYNCED, TO_ADD, TO_UPDATE, TO_DELETE, TO_APPROVE, TO_REFUSE, TO_VALIDATE }

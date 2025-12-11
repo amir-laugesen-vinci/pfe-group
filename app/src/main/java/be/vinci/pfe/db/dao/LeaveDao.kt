@@ -43,4 +43,7 @@ interface LeaveDao {
 
     @Query("UPDATE leaves SET state = :newState WHERE remoteId = :id")
     suspend fun updateState(newState: String, id: Int)
+
+    @Query("SELECT * FROM leaves")
+    fun getAllLeavesFlow(): Flow<List<LeaveEntity>>
 }

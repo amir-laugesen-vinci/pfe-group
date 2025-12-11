@@ -1,5 +1,6 @@
 package be.vinci.pfe.ui.components
 
+import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -9,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import be.vinci.pfe.db.entity.SyncStatus
 import be.vinci.pfe.model.dto.LeaveDto
 
 @Composable
@@ -22,21 +24,28 @@ fun TimeOffToApproveItem(
 ) {
     val typeColor = typeColorMap[timeOff.typeName] ?: Color.Gray
 
-    val statusText = when (timeOff.state) {
-        "confirm" -> "Pending"
-        "validate1" -> "Partially approved"
-        "validate" -> "Approved"
-        "refuse" -> "Rejected"
-        else -> "Pending"
+    var statusText: String
+    Log.d("mylog", "TIME OFF APPROVE ITEM RENDERED for ${timeOff.employeeName} ${timeOff.syncStatus}")
+    if (timeOff.syncStatus != SyncStatus.SYNCED) {
+        statusText = "Not Synced"
+    } else {
+        statusText = when (timeOff.state) {
+            "confirm" -> "Pending"
+            "validate1" -> "Partially approved"
+            "validate" -> "Approved"
+            "refuse" -> "Rejected"
+            else -> { "Pending" }
+        }
     }
-
-    val statusColor = when (timeOff.state) {
+    var statusColor = when (timeOff.state) {
         "confirm" -> Color(0xFFFF9800)
         "validate1" -> Color(0xFFFFC107)
         "validate" -> Color(0xFF4CAF50)
         "refuse" -> Color(0xFFF44336)
         else -> Color(0xFFFF9800)
     }
+    if (timeOff.syncStatus != SyncStatus.SYNCED)
+        statusColor = Color(0xFFFF9800)
 
     val canEditDates = timeOff.state == "confirm" && (timeOff.canApprove || timeOff.canRefuse)
 
@@ -76,7 +85,10 @@ fun TimeOffToApproveItem(
                             fontWeight = FontWeight.Bold,
                             color = Color.Black,
                             modifier = Modifier
-                                .background(color = typeColor.copy(alpha = 0.1f), shape = MaterialTheme.shapes.small)
+                                .background(
+                                    color = typeColor.copy(alpha = 0.1f),
+                                    shape = MaterialTheme.shapes.small
+                                )
                                 .padding(horizontal = 8.dp, vertical = 4.dp)
                         )
 
@@ -120,26 +132,41 @@ fun TimeOffToApproveItem(
 
                 // Approve / Reject buttons
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (timeOff.canApprove || timeOff.canValidate) {
-                        Button(
-                            onClick = { onApprove(timeOff.id) },
-                            modifier = Modifier.weight(1f),
-                            enabled = buttonsEnabled,
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4CAF50))
-                        ) {
-                            Text("Approve")
-                        }
-                    }
-                    if (timeOff.canRefuse) {
+                    if (timeOff.syncStatus != null && timeOff.syncStatus != SyncStatus.SYNCED) {
                         OutlinedButton(
-                            onClick = { onReject(timeOff.id) },
+                            onClick = { /* éventuellement rien, juste indicatif */ },
                             modifier = Modifier.weight(1f),
-                            enabled = buttonsEnabled,
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFC9372E))
+                            enabled = false, // désactivé si c'est juste informatif
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = Color.LightGray,
+                                contentColor = Color.DarkGray
+                            )
                         ) {
-                            Text("Reject")
+                            Text("Not synced")
+                        }
+                    } else {
+                        if (timeOff.canApprove || timeOff.canValidate) {
+                            Button(
+                                onClick = { onApprove(timeOff.id) },
+                                modifier = Modifier.weight(1f),
+                                enabled = buttonsEnabled,
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4CAF50))
+                            ) {
+                                Text("Approve")
+                            }
+                        }
+                        if (timeOff.canRefuse) {
+                            OutlinedButton(
+                                onClick = { onReject(timeOff.id) },
+                                modifier = Modifier.weight(1f),
+                                enabled = buttonsEnabled,
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFC9372E))
+                            ) {
+                                Text("Reject")
+                            }
                         }
                     }
+
                 }
 
                 // Edit dates button
