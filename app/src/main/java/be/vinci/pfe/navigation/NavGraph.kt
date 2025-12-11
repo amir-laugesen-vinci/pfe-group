@@ -46,7 +46,8 @@ fun MyNavGraph(
         factory = HomeViewModelFactory(
             leaveRepository = appContainer.leaveRepository,
             profileRepository = appContainer.profileRepository,
-            leaveAllocationRepository = appContainer.leaveAllocationRepository
+            leaveAllocationRepository = appContainer.leaveAllocationRepository,
+            leaveTypeRepository = appContainer.leaveTypeRepository
         )
     )
 
