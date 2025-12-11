@@ -114,9 +114,13 @@ fun TimeOffRequestScreen(
                 ) {
                     val displayText = uiState.selectedAllocation?.leaveTypeName ?: "Time Off Type"
                     val remainingDays = uiState.selectedAllocation?.numberOfDays ?: 0.0
-
+                    val labelText = if (remainingDays > 0.0) {
+                        "$displayText (Remains: $remainingDays d)"
+                    } else {
+                        displayText
+                    }
                     OutlinedTextField(
-                        value = "$displayText (Remains: $remainingDays d)",
+                        value = labelText,
                         onValueChange = {},
                         readOnly = true,
                         label = { Text("Time Off Type") },
@@ -137,8 +141,18 @@ fun TimeOffRequestScreen(
                             DropdownMenuItem(
                                 text = {
                                     Column {
-                                        allocation.leaveTypeName?.let { Text(text = it, style = MaterialTheme.typography.bodyLarge) }
-                                        Text(text = "Balance: ${allocation.numberOfDays} days", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                                        allocation.leaveTypeName?.let {
+                                            Text(text = it, style = MaterialTheme.typography.bodyLarge)
+                                        }
+                                        val balance = allocation.numberOfDays ?: 0.0
+
+                                        if (balance > 0.0 || allocation.state == "has_allocation") {
+                                            Text(
+                                                text = "Balance: $balance days",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = if (balance > 0) Color.Green else Color.Red
+                                            )
+                                        }
                                     }
                                 },
                                 onClick = {

@@ -153,35 +153,61 @@ fun HomeScreen(
 
                     if (allocations.isNotEmpty() && selectedAllocation != null) {
                         val currentAlloc = selectedAllocation!!
-
-                        ExposedDropdownMenuBox(
-                            expanded = expanded,
-                            onExpandedChange = { expanded = !expanded },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
+                        val commonColors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = Color.White,
+                            unfocusedBorderColor = Color.White.copy(alpha = 0.5f),
+                            focusedContainerColor = Color.White.copy(alpha = 0.1f),
+                            unfocusedContainerColor = Color.Transparent,
+                            disabledContainerColor = Color.Transparent,
+                            disabledBorderColor = Color.White.copy(alpha = 0.5f),
+                            disabledTextColor = Color.White
+                        )
+                        val commonTextStyle = LocalTextStyle.current.copy(fontWeight = FontWeight.Bold, color = Color.White)
+                        val commonShape = RoundedCornerShape(16.dp)
+                        if (allocations.size > 1) {
+                            ExposedDropdownMenuBox(
+                                expanded = expanded,
+                                onExpandedChange = { expanded = !expanded },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                OutlinedTextField(
+                                    value = currentAlloc.type,
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    trailingIcon = {
+                                        ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
+                                    },
+                                    modifier = Modifier.menuAnchor().fillMaxWidth(),
+                                    shape = commonShape,
+                                    textStyle = commonTextStyle,
+                                    colors = commonColors
+                                )
+                                ExposedDropdownMenu(
+                                    expanded = expanded,
+                                    onDismissRequest = { expanded = false }
+                                ) {
+                                    allocations.forEach { allocation ->
+                                        DropdownMenuItem(
+                                            text = { Text(allocation.type) },
+                                            onClick = { selectedAllocation = allocation; expanded = false }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        // CAS 2 : UNE SEULE ALLOCATION -> JUSTE LE TEXTE (MEME STYLE)
+                        else {
                             OutlinedTextField(
                                 value = currentAlloc.type,
                                 onValueChange = {},
                                 readOnly = true,
-                                trailingIcon = { Icon(Icons.Default.DateRange, null, tint = Color.White) },
-                                modifier = Modifier.menuAnchor().fillMaxWidth(),
-                                shape = RoundedCornerShape(16.dp),
-                                textStyle = LocalTextStyle.current.copy(fontWeight = FontWeight.Bold, color = Color.White),
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedBorderColor = Color.White,
-                                    unfocusedBorderColor = Color.White.copy(alpha = 0.5f),
-                                    focusedContainerColor = Color.White.copy(alpha = 0.1f),
-                                    unfocusedContainerColor = Color.Transparent
-                                )
+                                enabled = false,
+                                trailingIcon = null,
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = commonShape,
+                                textStyle = commonTextStyle,
+                                colors = commonColors
                             )
-                            ExposedDropdownMenu(expanded, { expanded = false }) {
-                                allocations.forEach { allocation ->
-                                    DropdownMenuItem(
-                                        text = { Text(allocation.type) },
-                                        onClick = { selectedAllocation = allocation; expanded = false }
-                                    )
-                                }
-                            }
                         }
                         Spacer(modifier = Modifier.height(20.dp))
                         Card(
@@ -318,10 +344,6 @@ fun HomeScreen(
             )
         }
 
-        // --- E. LISTE ---
-        val listTitle = if (viewedEmployee == null) "Recent Requests" else "${viewedEmployee!!.name}'s Requests"
-        Text(listTitle, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(vertical = 8.dp))
-
         // Navigation vers l’écran ApprovalScreen
         Button(
             onClick = { navController.navigate("My-History") },
@@ -331,7 +353,7 @@ fun HomeScreen(
             shape = RoundedCornerShape(12.dp),
             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFC9372E))
         ) {
-            Text("Voir History", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Text("See History", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
         }
 
         Text("Recent Requests", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(vertical = 8.dp))
