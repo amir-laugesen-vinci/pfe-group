@@ -259,7 +259,11 @@ class HomeViewModel(
         _viewedEmployee.value = targetEmployee
         val targetId = targetEmployee?.id ?: currentUser?.id
         if (targetId != null) {
-            viewModelScope.launch { fetchLeavesFor(targetId) }
+            viewModelScope.launch {
+                fetchLeavesFor(targetId)
+                refreshAllocationsInternal(targetId)
+            }
+
         }
     }
     private suspend fun fetchLeavesFor(employeeId: Int) {
