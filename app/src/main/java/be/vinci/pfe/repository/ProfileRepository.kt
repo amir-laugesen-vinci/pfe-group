@@ -178,6 +178,12 @@ class ProfileRepository(
         return resp
     }
 
+    suspend fun getRoleInDb(): Role? {
+        val session = authRepository.getCurrentSession() ?: return Role.EMPLOYEE
+        val currentUserEmployee = employeeDao.getByUserId(session.uid)
+        return currentUserEmployee?.role
+    }
+
 
     fun observeUserById(id: Int) = userDao.observeById(id).map { it?.toDto() }
 

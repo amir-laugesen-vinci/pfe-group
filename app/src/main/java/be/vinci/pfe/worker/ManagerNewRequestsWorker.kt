@@ -6,6 +6,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import be.vinci.pfe.PfeApplication
 import be.vinci.pfe.model.dto.LeaveDto
+import be.vinci.pfe.model.enums.Role
 import be.vinci.pfe.utils.NotificationHelper
 
 class ManagerNewRequestsWorker(
@@ -30,8 +31,8 @@ class ManagerNewRequestsWorker(
 
             Log.d("ApplicationTest", "CHECK: isManager = ${profileRepository.getIsManager()}")
 
-            if (!profileRepository.getIsManager()) {
-                Log.d("ApplicationTest", "NOT MANAGER → STOP")
+            if (profileRepository.getRoleInDb() == Role.EMPLOYEE) {
+                Log.d("ApplicationTest", "EMPLOYEE = no subordinates → STOP")
                 return Result.success()
             }
 
