@@ -9,6 +9,7 @@ import be.vinci.pfe.model.dto.SubordinateDto
 import be.vinci.pfe.repository.LeaveRepository
 import be.vinci.pfe.repository.LeaveTypeRepository
 import be.vinci.pfe.repository.ProfileRepository
+import be.vinci.pfe.ui.theme.LeaveTypeColors
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -22,9 +23,8 @@ class TimeOffViewModel(
 ) : ViewModel() {
 
     // --- State ---
-    // OBSERVE the local DB flow as source of truth
     val timeOffs: StateFlow<List<LeaveDto>> =
-        leaveRepository.getAllLeavesFlow() // <--- doit exister dans ton repo (Flow depuis la DB)
+        leaveRepository.getAllLeavesFlow()
             .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     private val _employees = MutableStateFlow<List<SubordinateDto>>(emptyList())
@@ -39,17 +39,6 @@ class TimeOffViewModel(
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error
 
-    private val _typeColorMap = mutableMapOf<String, Color>()
-    val typeColorMap: Map<String, Color> get() = _typeColorMap
-
-    private val typeColors = listOf(
-        Color(0xFF2196F3), Color(0xFFFF9800), Color(0xFF4CAF50), Color(0xFF9C27B0),
-        Color(0xFFFFC107), Color(0xFFF44336), Color(0xFF00BCD4), Color(0xFFE91E63),
-        Color(0xFF3F51B5), Color(0xFF8BC34A), Color(0xFFFF5722), Color(0xFF607D8B),
-        Color(0xFFCDDC39), Color(0xFF9E9E9E), Color(0xFF673AB7), Color(0xFF00FF00),
-        Color(0xFFFF00FF), Color(0xFF00FFFF)
-    )
-
     private var isInitialized = false
 
     fun initData() {
@@ -61,7 +50,7 @@ class TimeOffViewModel(
     fun clearError() { _error.value = null }
 
     // ------------------------------------------------------------
-    // LOAD DATA (remote -> local sync or populate caches)
+    // LOAD DATA
     // ------------------------------------------------------------
     suspend fun loadAllData() {
         try {
@@ -69,18 +58,14 @@ class TimeOffViewModel(
 
             val employeesResult = profileRepository.getAllSubordinates()
             val typesResult = leaveTypeRepository.getAllLeaveTypes()
-            // IMPORTANT : on récupère depuis le repo (remote) puis on s'attend
-            // que le repo synchronise/insère dans la DB locale si nécessaire.
             val timeOffsResult = leaveRepository.getAllLeaves()
 
-            // keep local copies for UI controls (types, employees)
             _employees.value = employeesResult
             _leaveTypes.value = typesResult
 
-            // assign colors map for types
-            assignColorsToTypes(typesResult.map { it.name ?: "Unknown" })
-            // NOTE: actual list shown in UI comes from the DB flow `timeOffs`
-            // so we don't overwrite it here (avoid replacing DB source)
+            // --- assign colors via shared singleton ---
+            LeaveTypeColors.assignColorsToTypes(typesResult.map { it.name ?: "Unknown" })
+
         } catch (e: Exception) {
             _error.value = e.message ?: "Unknown error"
         } finally {
@@ -88,18 +73,10 @@ class TimeOffViewModel(
         }
     }
 
-    private fun assignColorsToTypes(types: List<String>) {
-        _typeColorMap.clear()
-        types.forEachIndexed { index, type ->
-            _typeColorMap[type] = typeColors[index % typeColors.size]
-        }
-    }
-
     // ------------------------------------------------------------
-    // RIGHTS LOGIC (UI decisions)
+    // RIGHTS LOGIC
     // ------------------------------------------------------------
     private fun computeRightsForState(state: String?): Pair<Boolean, Boolean> {
-        // return Pair(canApprove, canRefuse)
         return when (state) {
             "confirm", "validate1" -> Pair(true, true)
             "validate" -> Pair(false, true)
@@ -115,18 +92,15 @@ class TimeOffViewModel(
         return try {
             _loading.value = true
 
-            // read current leave from local flow snapshot
             val current = timeOffs.value.firstOrNull { it.id == timeOffId }
                 ?: throw IllegalStateException("Leave not found locally")
 
-            // find type (we need validationType)
             val type = _leaveTypes.value.firstOrNull { it.id == current.typeId }
                 ?: throw IllegalStateException("Leave type not found locally")
 
             val isHR = profileRepository.isCurrentUserHR()
             val requiresDouble = type.validationType == "both"
 
-            // call API
             val newState = when {
                 isHR || !requiresDouble -> {
                     leaveRepository.approveLeave(timeOffId)
@@ -142,20 +116,14 @@ class TimeOffViewModel(
                 }
             }
 
-            // optimistic UI update: update DB-backed view by calling repository to refresh local DB for that employee
-            // first update immediate local representation so UI is snappy
-            // (we don't have direct write to DB here so call repository refresh)
-            // If your repo exposes a refresh by employee, use it; else fallback to loadAllData()
             val empId = current.employeeId
             if (empId != null) {
                 try {
-                    leaveRepository.refreshLeaves(empId) // <-- should refresh local DB from remote for that employee
+                    leaveRepository.refreshLeaves(empId)
                 } catch (_: Exception) {
-                    // fallback to full reload
                     loadAllData()
                 }
             } else {
-                // fallback full reload
                 loadAllData()
             }
 
@@ -175,10 +143,8 @@ class TimeOffViewModel(
         return try {
             _loading.value = true
 
-            // call API
             leaveRepository.refuseLeave(timeOffId)
 
-            // refresh only the concerned employee's leaves in local DB
             val current = timeOffs.value.firstOrNull { it.id == timeOffId }
             val empId = current?.employeeId
             if (empId != null) {
@@ -257,7 +223,6 @@ class TimeOffViewModel(
                 return false
             }
 
-            // refresh local DB for that leave's employee
             val current = timeOffs.value.firstOrNull { it.id == leaveId }
             current?.employeeId?.let {
                 leaveRepository.refreshLeaves(it)

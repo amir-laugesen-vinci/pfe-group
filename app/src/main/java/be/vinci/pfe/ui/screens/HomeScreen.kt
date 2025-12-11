@@ -31,6 +31,7 @@ import org.threeten.bp.ZoneId
 import org.threeten.bp.format.DateTimeFormatter
 import java.util.Locale
 import androidx.compose.ui.platform.LocalContext
+import be.vinci.pfe.ui.theme.LeaveTypeColors
 import be.vinci.pfe.worker.EmployeeLeavesPollingScheduler
 import be.vinci.pfe.worker.ManagerRequestsPollingScheduler
 
@@ -86,15 +87,10 @@ fun HomeScreen(
             val end = parseDate(leave.dateTo)
             if (start == null || end == null) return@mapNotNull null
 
-            val colorInt = when (leave.state) {
-                "validate" -> Color(0xFF4CAF50).toArgb()
-                "validate1" -> Color(0xFF2196F3).toArgb()
-                "confirm" -> Color(0xFFFF9800).toArgb()
-                "refuse" -> Color(0xFFF44336).toArgb()
-                else -> Color.Gray.toArgb()
-            }
+            // ⚡ Nouveau : récupération de la couleur depuis le singleton LeaveTypeColors
+            val typeColor = LeaveTypeColors.typeColorMap[leave.typeName] ?: Color.Gray
             BlockedPeriod(
-                start, end, colorInt, leave.id,
+                start, end, typeColor.toArgb(), leave.id,
                 leave.typeName ?: "Leave",
                 leave.state ?: "Unknown",
                 leave.name
@@ -349,7 +345,11 @@ fun HomeScreen(
             Text("No recent requests.", color = Color.Gray, modifier = Modifier.padding(bottom = 32.dp))
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                rawTimeOffs.sortedByDescending { it.id }.forEach { TimeOffItem(it) }
+                rawTimeOffs.sortedByDescending { it.id }.forEach { leave ->
+                    // ⚡ Nouveau : récupération de la couleur depuis le singleton LeaveTypeColors
+                    val typeColor = LeaveTypeColors.typeColorMap[leave.typeName] ?: Color(0xFFC9372E)
+                    TimeOffItem(timeOff = leave, typeColorOverride = typeColor)
+                }
             }
             Spacer(Modifier.height(80.dp))
         }
@@ -361,7 +361,7 @@ fun HomeScreen(
 
         AlertDialog(
             onDismissRequest = { selectedLeaveDetail = null },
-            icon = { Icon(Icons.Default.DateRange, null, tint = Color(leave.colorInt)) },
+            icon = { Icon(Icons.Default.DateRange, null, tint = LeaveTypeColors.typeColorMap[leave.typeName] ?: Color(0xFFC9372E)) },
             title = {
                 Text(text = leave.typeName, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             },
@@ -372,7 +372,7 @@ fun HomeScreen(
                         Text(
                             text = when (leave.status) {
                                 "validate" -> "Approved"
-                                "validate1" -> "Approved (Level 1)"
+                                "validate1" -> "Partially approved"
                                 "confirm" -> "Pending"
                                 "refuse" -> "Refused"
                                 else -> leave.status
