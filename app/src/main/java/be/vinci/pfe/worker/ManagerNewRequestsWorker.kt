@@ -95,7 +95,10 @@ class ManagerNewRequestsWorker(
             // ENVOI NOTIFS
             Log.d("ApplicationTest", "SENDING NOTIFICATIONS...")
             freshRequests.forEach { leave ->
-                Log.d("ApplicationTest", "NOTIFY → id=${leave.id}, employee=${leave.employeeName}, type=${leave.typeName}, state=${leave.state}")
+                Log.d(
+                    "ApplicationTest",
+                    "NOTIFY → id=${leave.id}, employee=${leave.employeeName}, type=${leave.typeName}, state=${leave.state}"
+                )
 
                 val employeeName = leave.employeeName ?: "Un employé"
                 val typeName = leave.typeName ?: "un congé"
@@ -103,7 +106,8 @@ class ManagerNewRequestsWorker(
                 NotificationHelper.showNotification(
                     context = applicationContext,
                     title = "Nouvelle demande de congé",
-                    message = "$employeeName a demandé $typeName."
+                    message = "$employeeName a demandé $typeName.",
+                    leaveId = leave.id              // 👈 ICI : clé pour la page détail
                 )
             }
 
@@ -128,7 +132,7 @@ class ManagerNewRequestsWorker(
 
             Log.d("ApplicationTest", "Retry scheduled due to crash")
 
-            Result.retry()
+            return Result.retry()
         }
     }
 }

@@ -21,6 +21,8 @@ object NotificationHelper {
     private const val CHANNEL_DESC_LEAVES =
         "Notifications lors des nouvelles demandes de congé et des changements de statut"
 
+    const val EXTRA_LEAVE_ID = "extra_leave_id"
+
     fun createNotificationChannel(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
@@ -41,6 +43,7 @@ object NotificationHelper {
         context: Context,
         title: String,
         message: String,
+        leaveId: Int? = null,
         notificationId: Int = System.currentTimeMillis().toInt()
     ) {
 
@@ -54,29 +57,29 @@ object NotificationHelper {
             if (!hasPermission) return
         }
 
-        // 👉 1. Intent vers la MainActivity (HomeScreen après navigation)
+        // Intent vers MainActivity avec éventuellement l'id du congé
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+            if (leaveId != null) {
+                putExtra(EXTRA_LEAVE_ID, leaveId)
+            }
         }
 
-        // 👉 2. PendingIntent pour ouvrir l'app en cliquant sur la notif
         val pendingIntent = PendingIntent.getActivity(
             context,
-            0,
+            leaveId ?: 0,
             intent,
             PendingIntent.FLAG_IMMUTABLE
         )
 
-        // 👉 3. Construire la notification
         val builder = NotificationCompat.Builder(context, CHANNEL_ID_LEAVES)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentTitle(title)
             .setContentText(message)
-            .setContentIntent(pendingIntent)   // ← ouvre HomeScreen au clic
+            .setContentIntent(pendingIntent)   // ouvre l’app au clic
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
 
-        // 👉 4. Envoyer la notif
         NotificationManagerCompat.from(context).notify(notificationId, builder.build())
     }
 }
