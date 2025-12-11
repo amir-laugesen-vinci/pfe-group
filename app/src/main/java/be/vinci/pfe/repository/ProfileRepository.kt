@@ -182,6 +182,10 @@ class ProfileRepository(
         return resp
     }
 
+    suspend fun getMySubordinatesOffline(): List<SubordinateDto> {
+        return subordinateDao.getSubordinates()
+    }
+
     suspend fun getRoleInDb(): Role? {
         val session = authRepository.getCurrentSession() ?: return Role.EMPLOYEE
         val currentUserEmployee = employeeDao.getByUserId(session.uid)

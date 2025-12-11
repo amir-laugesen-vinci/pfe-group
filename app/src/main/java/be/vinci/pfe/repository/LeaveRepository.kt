@@ -85,7 +85,7 @@ class LeaveRepository(
      * L'UI sera mise à jour automatiquement à chaque changement dans la DB (Sync ou Création locale).
      */
     fun getLeavesFlow(employeeId: Int): Flow<List<LeaveDto>> {
-        return leaveDao.getLeavesByEmployee(employeeId).map { entities ->
+            return leaveDao.getLeavesByEmployeeFlow(employeeId).map { entities ->
             entities.map { it.toDto() }
         }
     }
@@ -129,6 +129,8 @@ class LeaveRepository(
             password = password,
             employeeId = employeeId
         )
+//        val leaves = leaveDao.getAllLeaves()
+//        return leaves.
     }
 
     /**
@@ -454,20 +456,71 @@ class LeaveRepository(
             val beforeByRemoteId: Map<Int, LeaveEntity> = beforeEntities
                 .mapNotNull { entity ->
                     val remoteId = entity.remoteId
-                    if (remoteId != null) remoteId to entity else null
+                        if (remoteId != null) remoteId to entity else null
                 }
                 .toMap()
+
+//            val employee = profileRepository.getCurrentEmployee()
+//            val role = employee?.role
+//            var remoteLeaves: List<LeaveDto>
+//            if (role == Role.MANAGER || role == Role.HR) {
+//                remoteLeaves = leaveApiService.getAllLeaves(
+//                        uid = uid,
+//                password = password,
+////                employeeId = employeeId
+//                )
+//            } else if(role == Role.LEAD) {
+//                val subs = profileRepository.getMySubordinatesOffline()
+//                val tempList: MutableList<LeaveDto>
+//                subs.forEach {
+//                    val employeeLeaves = leaveApiService.getLeavesByEmployee(uid, password, it.employeeId)
+//                    employeeLeaves.forEach {
+//                        empLeave
+//                    }
+//
+//                }
+//            }
+
+            val oldLeaves : List<LeaveEntity> = leaveDao.getLeavesByEmployee(employeeId)
 
             val remoteLeaves: List<LeaveDto> = leaveApiService.getLeavesByEmployee(
                 uid = uid,
                 password = password,
                 employeeId = employeeId
             )
+            // TEST POUR EVITER LE CLIGNOTEMENT
+            remoteLeaves.forEach { remoteLeave ->
+                val old = oldLeaves.find{ l ->
+                    l.remoteId == remoteLeave.id
+                }
+                if (old == null) {
+                    // nouveau congé -> insert
+                    leaveDao.insertOrUpdate(remoteLeave.toEntity())
+                } else {
+                    // congé déjà présent -> éventuellement comparer les champs (state, dates, etc.)
+                    val updated: LeaveEntity = remoteLeave.toEntity().copy(
+                        localId = old.localId,
+                        remoteId = remoteLeave.id
+                    ) // Copie l'entité reçue par le serveur complètement et définis le localId pour pouvoir update dans la db
+
+                    val hasChanged =
+                        old.state != remoteLeave.state ||
+                        old.dateFrom != remoteLeave.dateFrom ||
+                        old.dateTo != remoteLeave.dateTo ||
+                        old.numberOfDays != remoteLeave.numberOfDays
+                        //CHECK IF NEED OTHER FIELD CHECKS
+                    if(hasChanged) {
+                        leaveDao.insertOrUpdate(updated)
+                    }
+                }
+            }
 
             val newEntities: List<LeaveEntity> = remoteLeaves.map { it.toEntity() }
 
-            leaveDao.deleteByStatus(SyncStatus.SYNCED)
-            leaveDao.insertOrUpdate(newEntities)
+            // leaveDao.deleteByStatus(SyncStatus.SYNCED) // TODO TO CHANGE AND ONLY DELETE THE ONES WE WANT TO
+//            leaveDao.deleteByStatusForEmployee(SyncStatus.SYNCED, employeeId)
+//            Log.d("mylog", "INSERTING AA ${newEntities.size} LEAVES IN DB ")
+//            leaveDao.insertOrUpdate(newEntities)
 
             val changes = mutableListOf<LeaveChange>()
 
