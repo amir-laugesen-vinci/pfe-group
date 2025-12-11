@@ -10,10 +10,7 @@ import be.vinci.pfe.repository.LeaveRepository
 import be.vinci.pfe.repository.LeaveTypeRepository
 import be.vinci.pfe.repository.ProfileRepository
 import be.vinci.pfe.ui.theme.LeaveTypeColors
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 
 class TimeOffViewModel(
@@ -22,7 +19,16 @@ class TimeOffViewModel(
     private val leaveTypeRepository: LeaveTypeRepository
 ) : ViewModel() {
 
-    // --- State ---
+    // ------------------------------------------------------------
+    // FILTER ENUM
+    // ------------------------------------------------------------
+    enum class LeaveFilter {
+        APPROVED, PENDING, PARTIALLY_APPROVED, REFUSED
+    }
+
+    // ------------------------------------------------------------
+    // STATE
+    // ------------------------------------------------------------
     val timeOffs: StateFlow<List<LeaveDto>> =
         leaveRepository.getAllLeavesFlow()
             .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
@@ -41,6 +47,43 @@ class TimeOffViewModel(
 
     private var isInitialized = false
 
+    // ------------------------------------------------------------
+    // FILTER STATE
+    // ------------------------------------------------------------
+    private val _selectedFilters = MutableStateFlow<Set<LeaveFilter>>(setOf(LeaveFilter.PENDING))
+    val selectedFilters: StateFlow<Set<LeaveFilter>> = _selectedFilters
+
+    fun toggleFilter(filter: LeaveFilter) {
+        _selectedFilters.value = _selectedFilters.value.toMutableSet().apply {
+            if (contains(filter)) remove(filter)
+            else add(filter)
+        }
+    }
+
+    // Mapping des filtres → états backend
+    private fun statesForFilter(filter: LeaveFilter): Set<String> {
+        return when (filter) {
+            LeaveFilter.APPROVED -> setOf("validate")
+            LeaveFilter.PENDING -> setOf("confirm", "validate1")
+            LeaveFilter.PARTIALLY_APPROVED -> setOf("validate1")
+            LeaveFilter.REFUSED -> setOf("refuse")
+        }
+    }
+
+    // Liste filtrée (automatique)
+    val filteredTimeOffs: StateFlow<List<LeaveDto>> =
+        combine(timeOffs, selectedFilters) { allLeaves, filters ->
+            if (filters.isEmpty()) {
+                allLeaves
+            } else {
+                val allowedStates = filters.flatMap { statesForFilter(it) }.toSet()
+                allLeaves.filter { it.state in allowedStates }
+            }
+        }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+
+    // ------------------------------------------------------------
+    // INIT
+    // ------------------------------------------------------------
     fun initData() {
         if (isInitialized) return
         isInitialized = true
@@ -58,30 +101,17 @@ class TimeOffViewModel(
 
             val employeesResult = profileRepository.getAllSubordinates()
             val typesResult = leaveTypeRepository.getAllLeaveTypes()
-            val timeOffsResult = leaveRepository.getAllLeaves()
 
             _employees.value = employeesResult
             _leaveTypes.value = typesResult
 
-            // --- assign colors via shared singleton ---
+            // Couleurs des types via singleton
             LeaveTypeColors.assignColorsToTypes(typesResult.map { it.name ?: "Unknown" })
 
         } catch (e: Exception) {
             _error.value = e.message ?: "Unknown error"
         } finally {
             _loading.value = false
-        }
-    }
-
-    // ------------------------------------------------------------
-    // RIGHTS LOGIC
-    // ------------------------------------------------------------
-    private fun computeRightsForState(state: String?): Pair<Boolean, Boolean> {
-        return when (state) {
-            "confirm", "validate1" -> Pair(true, true)
-            "validate" -> Pair(false, true)
-            "refuse" -> Pair(true, false)
-            else -> Pair(false, false)
         }
     }
 
@@ -147,6 +177,7 @@ class TimeOffViewModel(
 
             val current = timeOffs.value.firstOrNull { it.id == timeOffId }
             val empId = current?.employeeId
+
             if (empId != null) {
                 try {
                     leaveRepository.refreshLeaves(empId)
@@ -166,9 +197,9 @@ class TimeOffViewModel(
         }
     }
 
-    // --------------------
+    // ------------------------------------------------------------
     // ASSIGN
-    // --------------------
+    // ------------------------------------------------------------
     suspend fun assign(
         employeeId: Int,
         typeId: Int,
