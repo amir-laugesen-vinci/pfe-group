@@ -185,7 +185,9 @@ class LeaveApiServiceActionsTest {
             typeId = typeId,
             dateFrom = "2025-12-10",
             dateTo = "2025-12-12",
-            name = "Test congé via LeaveApiService"
+            name = "Test congé via LeaveApiService",
+            isHalfDay = false,
+            halfDayPeriod = null
         )
 
         println("✅ Nouveau congé créé avec id = $newLeaveId")

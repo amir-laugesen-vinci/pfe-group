@@ -71,6 +71,7 @@ dependencies {
     implementation(libs.androidx.room.ktx)
     implementation(libs.androidx.ui.graphics)
     implementation(libs.androidx.work.runtime.ktx)
+    implementation(libs.androidx.datastore.core)
     kapt(libs.androidx.room.compiler)
     implementation(libs.androidx.media3.exoplayer)
     implementation("androidx.appcompat:appcompat:1.7.1")

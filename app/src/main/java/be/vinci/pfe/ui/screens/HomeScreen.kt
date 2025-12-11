@@ -31,10 +31,13 @@ import org.threeten.bp.ZoneId
 import org.threeten.bp.format.DateTimeFormatter
 import java.util.Locale
 import androidx.compose.ui.platform.LocalContext
+import be.vinci.pfe.PfeApplication
 import be.vinci.pfe.model.enums.Role
+import be.vinci.pfe.navigation.NavRoutes
 import be.vinci.pfe.ui.theme.LeaveTypeColors
 import be.vinci.pfe.worker.EmployeeLeavesPollingScheduler
 import be.vinci.pfe.worker.ManagerRequestsPollingScheduler
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -50,7 +53,8 @@ fun HomeScreen(
         EmployeeLeavesPollingScheduler.scheduleNext(context, delaySeconds = 10L)
         ManagerRequestsPollingScheduler.scheduleNext(context, delaySeconds = 10L)
     }
-
+    val appContainer = (context.applicationContext as PfeApplication).appContainer
+    val scope = rememberCoroutineScope()
     val allocations by viewModel.allocations.collectAsState()
     val rawTimeOffs by viewModel.timeOffs.collectAsState()
     val teamMembers by viewModel.teamMembers.collectAsState()
@@ -120,6 +124,25 @@ fun HomeScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End
+        ) {
+            TextButton(
+                onClick = {
+                    scope.launch {
+                        viewModel.resetForLogout()  // <- HomeViewModel
+                        appContainer.authRepository.logout()
+                        navController.navigate("login") {
+                            popUpTo("home") { inclusive = true }
+                        }
+                    }
+                }
+            ) {
+                Text("Déconnexion")
+            }
+        }
+
         Spacer(modifier = Modifier.height(16.dp))
 
         if (teamMembers.isNotEmpty()) {
