@@ -4,27 +4,40 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.content.pm.PackageManager
 import android.os.Build
-import be.vinci.pfe.AppContainer
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.core.app.ActivityCompat
-import androidx.core.content.ContextCompat
 import androidx.navigation.compose.rememberNavController
 import be.vinci.pfe.navigation.MyNavGraph
 import be.vinci.pfe.ui.theme.Pfegroup2Theme
-import com.jakewharton.threetenabp.AndroidThreeTen // <--- IMPORTANT
+import be.vinci.pfe.utils.NotificationHelper
+import com.jakewharton.threetenabp.AndroidThreeTen
 
 class MainActivity : ComponentActivity() {
+
+    companion object {
+        private const val REQUEST_NOTIF_PERMISSION = 1001
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        // Init gestion des dates
         AndroidThreeTen.init(this)
         enableEdgeToEdge()
+
+        // Création du canal de notification
+        NotificationHelper.createNotificationChannel(this)
+
+        // Demander la permission pour les notifications (Android 13+)
+        requestNotificationPermissionIfNeeded()
 
         val appContainer = (application as PfeApplication).appContainer
         requestNotificationPermissionIfNeeded()
@@ -35,7 +48,6 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
-
     private fun requestNotificationPermissionIfNeeded() {
         // Uniquement à partir d'Android 13 (API 33)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -48,7 +60,7 @@ class MainActivity : ComponentActivity() {
                 ActivityCompat.requestPermissions(
                     this,
                     arrayOf(Manifest.permission.POST_NOTIFICATIONS),
-                    1001
+                    REQUEST_NOTIF_PERMISSION
                 )
             }
         }

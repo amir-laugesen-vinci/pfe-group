@@ -22,9 +22,10 @@ class TimeOffViewModel(
 ) : ViewModel() {
 
     // --- State ---
-    private val _timeOffs = MutableStateFlow<List<LeaveDto>>(emptyList())
-    val timeOffs: StateFlow<List<LeaveDto>> = leaveRepository.getAllLeavesFlow()
-        .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+    // OBSERVE the local DB flow as source of truth
+    val timeOffs: StateFlow<List<LeaveDto>> =
+        leaveRepository.getAllLeavesFlow() // <--- doit exister dans ton repo (Flow depuis la DB)
+            .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     private val _employees = MutableStateFlow<List<SubordinateDto>>(emptyList())
     val employees: StateFlow<List<SubordinateDto>> = _employees
@@ -57,24 +58,29 @@ class TimeOffViewModel(
         viewModelScope.launch { loadAllData() }
     }
 
-    fun clearError() {
-        _error.value = null
-    }
+    fun clearError() { _error.value = null }
 
+    // ------------------------------------------------------------
+    // LOAD DATA (remote -> local sync or populate caches)
+    // ------------------------------------------------------------
     suspend fun loadAllData() {
         try {
             _loading.value = true
 
             val employeesResult = profileRepository.getAllSubordinates()
             val typesResult = leaveTypeRepository.getAllLeaveTypes()
+            // IMPORTANT : on récupère depuis le repo (remote) puis on s'attend
+            // que le repo synchronise/insère dans la DB locale si nécessaire.
             val timeOffsResult = leaveRepository.getAllLeaves()
 
+            // keep local copies for UI controls (types, employees)
             _employees.value = employeesResult
             _leaveTypes.value = typesResult
-            _timeOffs.value = timeOffsResult.sortedByDescending { it.id }
 
+            // assign colors map for types
             assignColorsToTypes(typesResult.map { it.name ?: "Unknown" })
-
+            // NOTE: actual list shown in UI comes from the DB flow `timeOffs`
+            // so we don't overwrite it here (avoid replacing DB source)
         } catch (e: Exception) {
             _error.value = e.message ?: "Unknown error"
         } finally {
@@ -89,70 +95,68 @@ class TimeOffViewModel(
         }
     }
 
-    // --------------------
-    // Compute rights correctly
-    // --------------------
-    private fun computeRightsAfterAction(
-        leave: LeaveDto,
-        validationType: String,
-        isHR: Boolean
-    ): LeaveDto {
-
-        val canApprove: Boolean = when (leave.state) {
-            "confirm", "refuse" -> true
-            "validate1" -> true
-            else -> false
+    // ------------------------------------------------------------
+    // RIGHTS LOGIC (UI decisions)
+    // ------------------------------------------------------------
+    private fun computeRightsForState(state: String?): Pair<Boolean, Boolean> {
+        // return Pair(canApprove, canRefuse)
+        return when (state) {
+            "confirm", "validate1" -> Pair(true, true)
+            "validate" -> Pair(false, true)
+            "refuse" -> Pair(true, false)
+            else -> Pair(false, false)
         }
-
-        val canRefuse: Boolean = when (leave.state) {
-            "confirm", "validate1", "validate" -> true
-            else -> false
-        }
-
-
-        val canValidate = false
-
-        return leave.copy(
-            canApprove = canApprove,
-            canRefuse = canRefuse,
-            canValidate = canValidate
-        )
     }
 
-
-    // --------------------
-    // Approve
-    // --------------------
+    // ------------------------------------------------------------
+    // APPROVE
+    // ------------------------------------------------------------
     suspend fun approve(timeOffId: Int): Boolean {
         return try {
             _loading.value = true
 
-            val leave = _timeOffs.value.firstOrNull { it.id == timeOffId }
+            // read current leave from local flow snapshot
+            val current = timeOffs.value.firstOrNull { it.id == timeOffId }
                 ?: throw IllegalStateException("Leave not found locally")
-            val leaveType = _leaveTypes.value.firstOrNull { it.id == leave.typeId }
+
+            // find type (we need validationType)
+            val type = _leaveTypes.value.firstOrNull { it.id == current.typeId }
                 ?: throw IllegalStateException("Leave type not found locally")
 
             val isHR = profileRepository.isCurrentUserHR()
-            val requiresDoubleValidation = leaveType.validationType == "both"
+            val requiresDouble = type.validationType == "both"
 
+            // call API
             val newState = when {
-                isHR || !requiresDoubleValidation -> {
+                isHR || !requiresDouble -> {
                     leaveRepository.approveLeave(timeOffId)
                     "validate"
                 }
+                current.state != "validate" -> {
+                    leaveRepository.approveLeave(timeOffId)
+                    "validate1"
+                }
                 else -> {
-                    if (leave.state != "validate") {
-                        leaveRepository.approveLeave(timeOffId)
-                        "validate1"
-                    } else {
-                        leaveRepository.validateLeave(timeOffId)
-                        "validate"
-                    }
+                    leaveRepository.validateLeave(timeOffId)
+                    "validate"
                 }
             }
 
-            updateLocalLeave(timeOffId) {
-                computeRightsAfterAction(it.copy(state = newState), leaveType.validationType!!, isHR)
+            // optimistic UI update: update DB-backed view by calling repository to refresh local DB for that employee
+            // first update immediate local representation so UI is snappy
+            // (we don't have direct write to DB here so call repository refresh)
+            // If your repo exposes a refresh by employee, use it; else fallback to loadAllData()
+            val empId = current.employeeId
+            if (empId != null) {
+                try {
+                    leaveRepository.refreshLeaves(empId) // <-- should refresh local DB from remote for that employee
+                } catch (_: Exception) {
+                    // fallback to full reload
+                    loadAllData()
+                }
+            } else {
+                // fallback full reload
+                loadAllData()
             }
 
             true
@@ -164,25 +168,27 @@ class TimeOffViewModel(
         }
     }
 
-    // --------------------
-    // Reject
-    // --------------------
+    // ------------------------------------------------------------
+    // REJECT
+    // ------------------------------------------------------------
     suspend fun reject(timeOffId: Int): Boolean {
         return try {
             _loading.value = true
 
-            val leave = _timeOffs.value.firstOrNull { it.id == timeOffId }
-                ?: throw IllegalStateException("Leave not found locally")
-            val leaveType = _leaveTypes.value.firstOrNull { it.id == leave.typeId }
-                ?: throw IllegalStateException("Leave type not found locally")
-
+            // call API
             leaveRepository.refuseLeave(timeOffId)
 
-            val isHR = profileRepository.isCurrentUserHR()
-            val newState = "refuse"
-
-            updateLocalLeave(timeOffId) {
-                computeRightsAfterAction(it.copy(state = newState), leaveType.validationType!!, isHR)
+            // refresh only the concerned employee's leaves in local DB
+            val current = timeOffs.value.firstOrNull { it.id == timeOffId }
+            val empId = current?.employeeId
+            if (empId != null) {
+                try {
+                    leaveRepository.refreshLeaves(empId)
+                } catch (_: Exception) {
+                    loadAllData()
+                }
+            } else {
+                loadAllData()
             }
 
             true
@@ -195,7 +201,7 @@ class TimeOffViewModel(
     }
 
     // --------------------
-    // Assign
+    // ASSIGN
     // --------------------
     suspend fun assign(
         employeeId: Int,
@@ -206,9 +212,24 @@ class TimeOffViewModel(
     ): Boolean {
         return try {
             _loading.value = true
-            val typeName = _leaveTypes.value.find { it.id == typeId }?.name ?: "Congé assigné"
-            leaveRepository.createLeave(employeeId, typeId, startDate, endDate, title, typeName)
-            loadAllData()
+
+            val typeName = _leaveTypes.value.find { it.id == typeId }?.name ?: "Leave"
+
+            leaveRepository.createLeave(
+                employeeId = employeeId,
+                typeId = typeId,
+                dateFrom = startDate,
+                dateTo = endDate,
+                name = title.ifBlank { typeName },
+                typeName = typeName
+            )
+
+            try {
+                leaveRepository.refreshLeaves(employeeId)
+            } catch (_: Exception) {
+                loadAllData()
+            }
+
             true
         } catch (e: Exception) {
             _error.value = e.message ?: "Unknown error"
@@ -218,14 +239,10 @@ class TimeOffViewModel(
         }
     }
 
-    // --------------------
-    // Update Dates
-    // --------------------
-    suspend fun updateDates(
-        leaveId: Int,
-        newStart: String,
-        newEnd: String
-    ): Boolean {
+    // ------------------------------------------------------------
+    // UPDATE DATES
+    // ------------------------------------------------------------
+    suspend fun updateDates(leaveId: Int, newStart: String, newEnd: String): Boolean {
         return try {
             _loading.value = true
 
@@ -240,31 +257,18 @@ class TimeOffViewModel(
                 return false
             }
 
-            updateLocalLeave(leaveId) { leave ->
-                leave.copy(
-                    dateFrom = newStart,
-                    dateTo = newEnd
-                )
-            }
+            // refresh local DB for that leave's employee
+            val current = timeOffs.value.firstOrNull { it.id == leaveId }
+            current?.employeeId?.let {
+                leaveRepository.refreshLeaves(it)
+            } ?: loadAllData()
 
             true
-
         } catch (e: Exception) {
             _error.value = e.message ?: "Unknown error"
             false
         } finally {
             _loading.value = false
         }
-    }
-
-    // --------------------------------------------------------------------
-    // Internal helper
-    // --------------------------------------------------------------------
-
-    private fun updateLocalLeave(id: Int, transform: (LeaveDto) -> LeaveDto) {
-        val updated = _timeOffs.value.map { leave ->
-            if (leave.id == id) transform(leave) else leave
-        }
-        _timeOffs.value = updated
     }
 }

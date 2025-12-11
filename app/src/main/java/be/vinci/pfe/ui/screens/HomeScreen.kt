@@ -31,6 +31,9 @@ import org.threeten.bp.LocalDateTime
 import org.threeten.bp.ZoneId
 import org.threeten.bp.format.DateTimeFormatter
 import java.util.Locale
+import androidx.compose.ui.platform.LocalContext
+import be.vinci.pfe.worker.EmployeeLeavesPollingScheduler
+import be.vinci.pfe.worker.ManagerRequestsPollingScheduler
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -39,21 +42,22 @@ fun HomeScreen(
     navController: NavController,
     viewModel: HomeViewModel
 ) {
+    val context = LocalContext.current
 
     LaunchedEffect(Unit) {
         viewModel.initData()
+        EmployeeLeavesPollingScheduler.scheduleNext(context, delaySeconds = 10L)
+        ManagerRequestsPollingScheduler.scheduleNext(context, delaySeconds = 10L)
     }
-    // --- 1. ÉTATS DU VIEWMODEL ---
+
     val allocations by viewModel.allocations.collectAsState()
     val rawTimeOffs by viewModel.timeOffs.collectAsState()
     val teamMembers by viewModel.teamMembers.collectAsState()
     val viewedEmployee by viewModel.viewedEmployee.collectAsState() // null = Moi
     val allLeaveTypes by viewModel.allLeaveTypes.collectAsState()
 
-    // État local pour le dialog
     var selectedLeaveDetail by remember { mutableStateOf<BlockedPeriod?>(null) }
 
-    // --- 2. STYLE ---
     val primaryRed = Color(0xFFC9372E)
     val backgroundGray = Color(0xFFF4F6F8)
 
@@ -64,7 +68,6 @@ fun HomeScreen(
         colors = listOf(primaryRed, Color(0xFFE57373))
     )
 
-    // --- 3. PRÉPARATION DONNÉES CALENDRIER ---
     val calendarPeriods = remember(rawTimeOffs) {
         val formatterWithTime = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
         val apiFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
@@ -122,7 +125,6 @@ fun HomeScreen(
     ) {
         Spacer(modifier = Modifier.height(16.dp))
 
-        // --- A. SÉLECTEUR D'EMPLOYÉ ---
         if (teamMembers.isNotEmpty()) {
             EmployeeSelector(
                 teamMembers = teamMembers,
@@ -133,7 +135,6 @@ fun HomeScreen(
             )
         }
 
-        // --- B. CARTE SOLDE ---
         Card(
             elevation = CardDefaults.cardElevation(8.dp),
             shape = RoundedCornerShape(24.dp),
@@ -196,9 +197,7 @@ fun HomeScreen(
                                     }
                                 }
                             }
-                        }
-                        // CAS 2 : UNE SEULE ALLOCATION -> JUSTE LE TEXTE (MEME STYLE)
-                        else {
+                        } else {
                             OutlinedTextField(
                                 value = currentAlloc.type,
                                 onValueChange = {},
@@ -236,12 +235,8 @@ fun HomeScreen(
             }
         }
 
-        // --- C. BOUTONS D'ACTION ---
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-
-            // 1. Bouton Principal
             if (viewedEmployee == null) {
-                // Mode "Moi" -> Faire une demande
                 Button(
                     onClick = {
                         val today = System.currentTimeMillis()
@@ -257,7 +252,6 @@ fun HomeScreen(
                     Text("New Request", fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 }
             } else {
-                // Mode "Employé" -> Assigner (Gradient)
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -278,12 +272,10 @@ fun HomeScreen(
                 }
             }
 
-            // 2. Boutons Secondaires
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Bouton Assign (Visible seulement si on est sur Moi)
                 if (viewedEmployee == null) {
                     OutlinedButton(
                         onClick = { navController.navigate("assign-time-off") },
@@ -296,7 +288,6 @@ fun HomeScreen(
                     }
                 }
 
-                // Bouton Approve
                 OutlinedButton(
                     onClick = { navController.navigate("approval") },
                     modifier = Modifier.weight(1f).height(50.dp),
@@ -308,7 +299,6 @@ fun HomeScreen(
                 }
             }
 
-            // 3. Bouton "View Team Schedule" (Si Manager)
             if (teamMembers.isNotEmpty()) {
                 OutlinedButton(
                     onClick = { navController.navigate("team_schedule") },
@@ -324,7 +314,6 @@ fun HomeScreen(
             }
         }
 
-        // --- D. CALENDRIER ---
         Card(
             elevation = CardDefaults.cardElevation(2.dp),
             shape = RoundedCornerShape(20.dp),
@@ -346,7 +335,6 @@ fun HomeScreen(
             )
         }
 
-        // Navigation vers l’écran ApprovalScreen
         Button(
             onClick = { navController.navigate("My-History") },
             modifier = Modifier
@@ -374,7 +362,6 @@ fun HomeScreen(
         }
     }
 
-    // --- F. DIALOG DÉTAILS ---
     if (selectedLeaveDetail != null) {
         val leave = selectedLeaveDetail!!
         val displayFormatter = remember { DateTimeFormatter.ofPattern("EEEE, MMMM d, yyyy", Locale.ENGLISH) }
@@ -387,7 +374,6 @@ fun HomeScreen(
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    // Statut
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Status: ", style = MaterialTheme.typography.bodyLarge)
                         Text(
@@ -404,7 +390,6 @@ fun HomeScreen(
                         )
                     }
                     HorizontalDivider()
-                    // Dates
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("From:", style = MaterialTheme.typography.labelMedium, color = Color.Gray)
                         Text(leave.start.format(displayFormatter), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
@@ -412,7 +397,6 @@ fun HomeScreen(
                         Text("To:", style = MaterialTheme.typography.labelMedium, color = Color.Gray)
                         Text(leave.end.format(displayFormatter), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
                     }
-                    // Motif
                     if (!leave.description.isNullOrEmpty() && leave.description != "null") {
                         Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFF5F5F5)), modifier = Modifier.fillMaxWidth()) {
                             Text(
@@ -450,8 +434,8 @@ fun DataStatItem(label: String, value: String, valueColor: Color) {
 
 fun formatDays(value: Double): String {
     return if (value % 1.0 == 0.0) {
-        value.toInt().toString() // "20"
+        value.toInt().toString()
     } else {
-        value.toString() // "0.5"
+        value.toString()
     }
 }

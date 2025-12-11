@@ -72,6 +72,9 @@ class ProfileRepository(
 
             userDao.insertOrUpdate(userDto.toEntity())
             employeeDao.insertOrUpdate(employeeDto.toEntity())
+
+            // Sauvegarder le flag manager dans les prefs
+            secureStorageService.saveIsManager(employeeDto.isManager)
         } else {
             employeeDto = employeeDao.getByUserId(uid)?.toDto() ?:
                     error("User is not found locally, turn on internet to login")
@@ -163,6 +166,7 @@ class ProfileRepository(
 
         if (isOnline) {
             val employee = getCurrentEmployee()
+            if (employee?.role == Role.HR) return getAllSubordinates()
             resp = employeeApiService.fetchMySubordinates(employee?.id, session.uid, password)
 
             subordinateDao.insertOrUpdate(resp.map{
@@ -176,6 +180,12 @@ class ProfileRepository(
             resp = subordinateDao.getSubordinates()
         }
         return resp
+    }
+
+    suspend fun getRoleInDb(): Role? {
+        val session = authRepository.getCurrentSession() ?: return Role.EMPLOYEE
+        val currentUserEmployee = employeeDao.getByUserId(session.uid)
+        return currentUserEmployee?.role
     }
 
 
