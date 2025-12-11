@@ -134,8 +134,10 @@ fun HistoryScreen(
                                     TimeOffCard(
                                         leave = timeOff,
                                         typeColorOverride = typeColor,
-                                        onEditClick = { viewModel.onEditClick(timeOff) }
+                                        onEditClick = { viewModel.onEditClick(timeOff) },
+                                        onDeleteClick = { viewModel.onDeleteClick(timeOff) }
                                     )
+
                                 }
                                 item { Spacer(modifier = Modifier.height(80.dp)) }
                             }

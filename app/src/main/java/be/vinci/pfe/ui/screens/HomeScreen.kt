@@ -3,11 +3,14 @@ package be.vinci.pfe.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.outlined.Logout
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -125,26 +128,36 @@ fun HomeScreen(
         verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 25.dp, end = 10.dp), // 👈 petit décalage depuis le haut et le bord droit
             horizontalArrangement = Arrangement.End
         ) {
-            TextButton(
-                onClick = {
-                    scope.launch {
-                        viewModel.resetForLogout()  // <- HomeViewModel
-                        appContainer.authRepository.logout()
-                        navController.navigate("login") {
-                            popUpTo("home") { inclusive = true }
-                        }
-                    }
-                }
+            Surface(
+                shape = CircleShape,
+                color = Color.White,
+                shadowElevation = 2.dp
             ) {
-                Text("Déconnexion")
+                IconButton(
+                    onClick = {
+                        scope.launch {
+                            // viewModel.resetForLogout() si tu l'as
+                            appContainer.authRepository.logout()
+                            navController.navigate(NavRoutes.LOGIN) {
+                                popUpTo(NavRoutes.HOME) { inclusive = true }
+                            }
+                        }
+                    },
+                    modifier = Modifier.size(32.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Logout,
+                        contentDescription = "Se déconnecter",
+                        tint = Color(0xFFD32F2F) // rouge
+                    )
+                }
             }
         }
-
-        Spacer(modifier = Modifier.height(16.dp))
-
         if (teamMembers.isNotEmpty()) {
             EmployeeSelector(
                 teamMembers = teamMembers,
