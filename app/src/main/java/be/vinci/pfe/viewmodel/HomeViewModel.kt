@@ -101,20 +101,6 @@ class HomeViewModel(
             launch { loadTeamInternal() }
         }
     }
-    fun resetForLogout() {
-        initializedForUserId = null
-        _currentUser.value = null
-        _allocations.value = emptyList()
-        rawAllocations = emptyList()
-        _timeOffs.value = emptyList()
-        _teamMembers.value = emptyList()
-        _teamSchedules.value = emptyList()
-        _viewedEmployee.value = null
-        _errorMessage.value = null
-    }
-
-
-
 
     private suspend fun refreshAllocationsInternal(employeeId: Int) {
         try {
