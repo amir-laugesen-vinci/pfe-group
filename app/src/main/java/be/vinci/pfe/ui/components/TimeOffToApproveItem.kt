@@ -14,18 +14,13 @@ import be.vinci.pfe.model.dto.LeaveDto
 @Composable
 fun TimeOffToApproveItem(
     timeOff: LeaveDto,
+    typeColorMap: Map<String, Color>, // <- map type -> couleur
     onApprove: (Int) -> Unit,
     onReject: (Int) -> Unit,
     onEdit: (LeaveDto) -> Unit,
     buttonsEnabled: Boolean = true
 ) {
-    val typeColor = when (timeOff.typeName) {
-        "Congés Payés" -> Color(0xFF2196F3)
-        "Maladie" -> Color(0xFFFF9800)
-        "Télétravail" -> Color(0xFF4CAF50)
-        "Récupération" -> Color(0xFF9C27B0)
-        else -> Color.Gray
-    }
+    val typeColor = typeColorMap[timeOff.typeName] ?: Color.Gray
 
     val statusText = when (timeOff.state) {
         "confirm" -> "En attente"
@@ -62,9 +57,11 @@ fun TimeOffToApproveItem(
                     .background(typeColor)
             )
 
-            Column(modifier = Modifier
-                .weight(1f)
-                .padding(12.dp)) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(12.dp)
+            ) {
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),

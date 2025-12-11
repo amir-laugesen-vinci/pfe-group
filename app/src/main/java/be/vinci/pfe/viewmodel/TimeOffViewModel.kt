@@ -1,5 +1,6 @@
 package be.vinci.pfe.viewmodel
 
+import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import be.vinci.pfe.model.dto.LeaveDto
@@ -34,6 +35,18 @@ class TimeOffViewModel(
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error
 
+    // --- Mapping type -> couleur ---
+    private val _typeColorMap = mutableMapOf<String, Color>()
+    val typeColorMap: Map<String, Color> get() = _typeColorMap
+
+    private val typeColors = listOf(
+        Color(0xFF2196F3), Color(0xFFFF9800), Color(0xFF4CAF50), Color(0xFF9C27B0),
+        Color(0xFFFFC107), Color(0xFFF44336), Color(0xFF00BCD4), Color(0xFFE91E63),
+        Color(0xFF3F51B5), Color(0xFF8BC34A), Color(0xFFFF5722), Color(0xFF607D8B),
+        Color(0xFFCDDC39), Color(0xFF9E9E9E), Color(0xFF673AB7), Color(0xFF00FF00),
+        Color(0xFFFF00FF), Color(0xFF00FFFF)
+    )
+
     private var isInitialized = false
 
     fun initData() {
@@ -58,10 +71,20 @@ class TimeOffViewModel(
             _leaveTypes.value = typesResult
             _timeOffs.value = timeOffsResult.sortedByDescending { it.id }
 
+            // Assigner les couleurs aux types
+            assignColorsToTypes(typesResult.map { it.name ?: "Unknown" })
+
         } catch (e: Exception) {
             _error.value = e.message ?: "Unknown error"
         } finally {
             _loading.value = false
+        }
+    }
+
+    private fun assignColorsToTypes(types: List<String>) {
+        _typeColorMap.clear()
+        types.forEachIndexed { index, type ->
+            _typeColorMap[type] = typeColors[index % typeColors.size]
         }
     }
 
