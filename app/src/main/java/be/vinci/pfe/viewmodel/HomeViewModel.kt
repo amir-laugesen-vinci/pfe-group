@@ -124,7 +124,8 @@ class HomeViewModel(
             Log.d("mylog", "GETTING SUBORDINATES IN REPO")
             val subordinates = profileRepository.getMySubordinates()
             if (subordinates.isNotEmpty()) {
-                _teamMembers.value = subordinates.map { sub ->
+                _teamMembers.value = subordinates.filter { it.employeeId != currentUser?.id }
+                    .map { sub ->
                     EmployeeDto(
                         id = sub.employeeId,
                         name = sub.name,
