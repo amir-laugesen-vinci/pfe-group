@@ -49,6 +49,7 @@ import be.vinci.pfe.R
 import be.vinci.pfe.model.states.LoginState
 import be.vinci.pfe.ui.components.NoInternetAndNoUserCard
 
+
 // Palette locale
 private val PrimaryRed = Color(0xFFC9372E)
 private val LightCream = Color(0xFFFDFAF3)
@@ -65,6 +66,7 @@ fun LoginScreen(
     onLoginClicked: () -> Unit,
     navController: NavHostController
 ) {
+
     LaunchedEffect(state.hasActiveSession) {
         if (state.hasActiveSession) navController.navigate("home")
     }
@@ -76,6 +78,8 @@ fun LoginScreen(
 
     LaunchedEffect(state.isLoggedIn) {
         if (state.isLoggedIn) {
+
+            // navigue vers Home
             navController.navigate("home") {
                 popUpTo("login") { inclusive = true }
             }

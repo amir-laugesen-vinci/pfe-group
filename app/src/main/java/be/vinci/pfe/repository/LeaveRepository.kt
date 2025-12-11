@@ -9,6 +9,7 @@ import androidx.work.WorkManager
 import be.vinci.pfe.db.dao.LeaveDao
 import be.vinci.pfe.db.entity.LeaveEntity
 import be.vinci.pfe.db.entity.SyncStatus
+import be.vinci.pfe.model.LeaveChange
 import be.vinci.pfe.model.dto.LeaveDto
 import be.vinci.pfe.model.mapper.toDto
 import be.vinci.pfe.model.mapper.toEntity
@@ -431,6 +432,66 @@ class LeaveRepository(
                 // On laisse l'exception courir ou on continue, dépend de la stratégie WorkManager
                 error("Your leave could not be added, please contact an admin")
             }
+        }
+    }
+
+    /**
+     * Synchronise les congés d'un employé avec Odoo
+     * ET retourne la liste des changements de statut détectés.
+     * Utilisé par un Worker de polling pour les notifications.
+     */
+    suspend fun syncLeavesAndDetectStatusChanges(employeeId: Int): List<LeaveChange> {
+        if (networkMonitor.currentStatus() != NetworkStatus.AVAILABLE) {
+            return emptyList()
+        }
+
+        return try {
+            val (uid, password) = requireAuth()
+
+            val beforeEntities = leaveDao.getLeavesBySyncStatus(SyncStatus.SYNCED)
+                .filter { it.employeeId == employeeId }
+
+            val beforeByRemoteId: Map<Int, LeaveEntity> = beforeEntities
+                .mapNotNull { entity ->
+                    val remoteId = entity.remoteId
+                    if (remoteId != null) remoteId to entity else null
+                }
+                .toMap()
+
+            val remoteLeaves: List<LeaveDto> = leaveApiService.getLeavesByEmployee(
+                uid = uid,
+                password = password,
+                employeeId = employeeId
+            )
+
+            val newEntities: List<LeaveEntity> = remoteLeaves.map { it.toEntity() }
+
+            leaveDao.deleteByStatus(SyncStatus.SYNCED)
+            leaveDao.insertOrUpdate(newEntities)
+
+            val changes = mutableListOf<LeaveChange>()
+
+            remoteLeaves.forEach { remoteDto ->
+                val id = remoteDto.id
+                val oldEntity = beforeByRemoteId[id]
+                val oldState = oldEntity?.state
+                val newState = remoteDto.state
+
+                if (oldState != null && newState != null && oldState != newState) {
+                    changes += LeaveChange(
+                        leaveId = id,
+                        oldState = oldState,
+                        newState = newState,
+                        employeeName = remoteDto.employeeName,
+                        typeName = remoteDto.typeName
+                    )
+                }
+            }
+
+            changes
+        } catch (e: Exception) {
+            Log.e("LeaveRepository", "Erreur syncLeavesAndDetectStatusChanges", e)
+            emptyList()
         }
     }
 }
