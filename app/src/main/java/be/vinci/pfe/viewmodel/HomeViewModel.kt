@@ -85,16 +85,6 @@ class HomeViewModel(
             // 3. Nouveau user → on marque comme initialisé pour lui
             initializedForUserId = currentUserId
 
-            // (Optionnel mais propre : reset visuel pour éviter un clignotement d'ancien user)
-            _currentUser.value = null
-            _allocations.value = emptyList()
-            rawAllocations = emptyList()
-            _timeOffs.value = emptyList()
-            _teamMembers.value = emptyList()
-            _teamSchedules.value = emptyList()
-            _viewedEmployee.value = null
-            _errorMessage.value = null
-
             try {
                 // 4. Chargement des types de congés (utile une fois mais pas grave si re-appelé)
                 leaveTypeRepository.getAllLeaveTypes()
