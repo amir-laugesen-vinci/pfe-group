@@ -28,4 +28,19 @@ interface LeaveDao {
     // Pour mettre à jour après une synchro réussie
     @Query("UPDATE leaves SET remoteId = :odooId, syncStatus = 'SYNCED' WHERE localId = :localId")
     suspend fun confirmSync(localId: Long, odooId: Int)
+
+    @Query("UPDATE leaves SET syncStatus = 'TO_APPROVE' WHERE remoteId = :id")
+    suspend fun approveLeaveOffline(id: Int)
+
+    @Query("UPDATE leaves SET syncStatus = 'TO_REFUSE' WHERE remoteId = :id")
+    suspend fun refuseLeaveOffline(id: Int)
+
+    @Query("SELECT * FROM leaves")
+    suspend fun getAllLeaves(): List<LeaveEntity>
+
+    @Query("SELECT * FROM leaves WHERE remoteId = :id")
+    suspend fun getLeaveById(id: Int): LeaveEntity
+
+    @Query("UPDATE leaves SET state = :newState WHERE remoteId = :id")
+    suspend fun updateState(newState: String, id: Int)
 }
