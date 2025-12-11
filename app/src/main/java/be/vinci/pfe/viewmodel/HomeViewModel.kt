@@ -10,7 +10,6 @@ import be.vinci.pfe.model.dto.Allocation
 import be.vinci.pfe.model.dto.LeaveDto
 import be.vinci.pfe.model.dto.EmployeeDto
 import be.vinci.pfe.model.dto.LeaveAllocationDto
-import be.vinci.pfe.model.dto.LeaveTypeDto
 import be.vinci.pfe.repository.LeaveAllocationRepository
 import be.vinci.pfe.model.enums.Role
 import be.vinci.pfe.repository.LeaveRepository
@@ -19,7 +18,6 @@ import be.vinci.pfe.repository.ProfileRepository
 import org.threeten.bp.LocalDate
 import org.threeten.bp.format.DateTimeFormatter
 import androidx.compose.ui.graphics.Color
-import be.vinci.pfe.repository.LeaveTypeRepository
 import be.vinci.pfe.ui.theme.LeaveTypeColors
 
 
@@ -57,7 +55,7 @@ class HomeViewModel(
     val errorMessage = _errorMessage.asStateFlow()
 
     private var currentUser: EmployeeDto? = null
-    private var areFlowsStarted = false
+    private var isInitialized = false
 
     val typeColorMap: Map<String, Color> get() = LeaveTypeColors.typeColorMap
 
@@ -69,91 +67,86 @@ class HomeViewModel(
     // INIT
     // ------------------------------------------------------------
     fun initData() {
+        // CORRECTION 2 : Si déjà chargé, on ne fait RIEN.
+        if (isInitialized) return
+        isInitialized = true // On verrouille immédiatement
 
         viewModelScope.launch {
             try {
-                // Cela permet de mettre en cache les types dès l'arrivée sur la Home
-                // Si on est en ligne, ça enregistre en DB. Si offline, ça ne fait rien (mais c'est pas grave)
-                Log.d("HomeVM", "Tentative de pré-chargement des Types de Congés...")
+                // 1. Chargement préliminaire (Types) - Une seule fois
                 leaveTypeRepository.getAllLeaveTypes()
-                Log.d("HomeVM", "Types de congés chargés/cachés avec succès")
             } catch (e: Exception) {
-                Log.e("HomeVM", "Erreur lors du pré-chargement des types de congés", e)
+                Log.e("HomeVM", "Erreur types", e)
             }
-        }
 
-        // [CORRECTION] 2. Charger les données liées à l'employé ensuite
-        viewModelScope.launch {
             val employee = profileRepository.getCurrentEmployee()
-
-            if (employee == null) {
-                Log.e("HomeVM", "Impossible de charger les données : Employé non trouvé localement.")
-                return@launch
-            }
-
+            if (employee == null) return@launch
             currentUser = employee
 
-            // --- PARTIE 1 : ÉCOUTE CONTINUE (Une seule fois) ---
-            if (!areFlowsStarted) {
-                areFlowsStarted = true
-
-                launch {
-                    leaveRepository.getLeavesFlow(employee.id).collect { leavesList ->
-                        processLeaves(leavesList)
-                    }
-                }
-            }
-
-            // --- PARTIE 2 : RAFRAÎCHISSEMENT (À chaque passage) ---
-            // On veut recharger les données fraîches du serveur à chaque visite
-
-            launch {
-                try {
-                    leaveAllocationRepository.refreshAllocations(employee.id)
-
-                    rawAllocations = leaveAllocationRepository.getAllocationsByEmployee(employee.id)
-
-                    if (_timeOffs.value.isNotEmpty()) {
-                        _allocations.value = calculateRealAllocations(_timeOffs.value, rawAllocations)
-                    }
-                } catch (e: Exception) {
-                    Log.e("HomeVM", "Erreur refresh allocations", e)
-                }
-            }
-
-            launch { leaveRepository.refreshLeaves(employee.id) }
-
-            launch {
-                try {
-                    Log.d("mylog", "GETTING SUBORDINATES IN REPO")
-                    val subordinates = profileRepository.getMySubordinates()
-                    if (subordinates.isNotEmpty()) {
-                        _teamMembers.value = subordinates.map { sub ->
-                            EmployeeDto(
-                                id = sub.employeeId,
-                                name = sub.name,
-                                jobTitle = sub.jobTitle,
-                                workEmail = null,
-                                workPhone = null,
-                                mobilePhone = null,
-                                manager = null,
-                                department = null,
-                                imageBase64 = null,
-                                userId = null,
-                                jobId = null,
-                                isManager = true,
-                                leaveManagerId = 0,
-                                role = Role.EMPLOYEE
-                            )
-                        }
-                    }
-                } catch (e: Exception) {
-                    _errorMessage.value = "Erreur chargement équipe"
-                }
-            }
+            // 2. Chargement des données (Allocations + Congés + Equipe)
+            // On lance tout en parallèle pour que ce soit rapide
+            launch { refreshAllocationsInternal(employee.id) }
+            launch { refreshLeavesInternal(employee.id) }
+            launch { loadTeamInternal() }
         }
     }
 
+    private suspend fun refreshAllocationsInternal(employeeId: Int) {
+        try {
+            // A. On demande au serveur (API)
+            leaveAllocationRepository.refreshAllocations(employeeId)
+            // B. On lit le résultat final en DB
+            rawAllocations = leaveAllocationRepository.getAllocationsByEmployee(employeeId)
+
+            // C. On met à jour l'affichage des jauges
+            if (_timeOffs.value.isNotEmpty()) {
+                _allocations.value = calculateRealAllocations(_timeOffs.value, rawAllocations)
+            }
+        } catch (e: Exception) {
+            Log.e("HomeVM", "Alloc error", e)
+        }
+    }
+
+    private suspend fun refreshLeavesInternal(employeeId: Int) {
+        try {
+            // A. On demande au serveur (API)
+            leaveRepository.refreshLeaves(employeeId)
+
+            val leaves = leaveRepository.getLeavesByEmployee(employeeId)
+
+            processLeaves(leaves)
+        } catch (e: Exception) {
+            Log.e("HomeVM", "Leaves error", e)
+        }
+    }
+    private suspend fun loadTeamInternal() {
+        try {
+            Log.d("mylog", "GETTING SUBORDINATES IN REPO")
+            val subordinates = profileRepository.getMySubordinates()
+            if (subordinates.isNotEmpty()) {
+                _teamMembers.value = subordinates.map { sub ->
+                    EmployeeDto(
+                        id = sub.employeeId,
+                        name = sub.name,
+                        jobTitle = sub.jobTitle,
+                        workEmail = null,
+                        workPhone = null,
+                        mobilePhone = null,
+                        manager = null,
+                        department = null,
+                        imageBase64 = null,
+                        userId = null,
+                        jobId = null,
+                        isManager = true,
+                        leaveManagerId = 0,
+                        role = Role.EMPLOYEE
+                    )
+                }
+            }
+        } catch (e: Exception) {
+            _errorMessage.value = "Erreur chargement équipe"
+        }
+    }
     // ------------------------------------------------------------
     // PROCESS LEAVES
     // ------------------------------------------------------------
