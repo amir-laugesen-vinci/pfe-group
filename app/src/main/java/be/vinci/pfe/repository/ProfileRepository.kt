@@ -107,6 +107,10 @@ class ProfileRepository(
         return currentUserEmployee?.toDto()
     }
 
+    suspend fun isCurrentUserHR(): Boolean {
+        val employee = getCurrentEmployee() ?: return false
+        return employee.role == Role.HR
+    }
 
     //todo maybe delete as not used
     suspend fun getEmployeeById(id: Int): EmployeeDto? {

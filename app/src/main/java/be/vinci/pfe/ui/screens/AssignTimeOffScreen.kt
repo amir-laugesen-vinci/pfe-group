@@ -1,5 +1,6 @@
 package be.vinci.pfe.ui.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -8,9 +9,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
-import be.vinci.pfe.model.dto.EmployeeDto
 import be.vinci.pfe.model.dto.LeaveTypeDto
 import be.vinci.pfe.model.dto.SubordinateDto
 import be.vinci.pfe.viewmodel.TimeOffViewModel
@@ -27,9 +28,12 @@ fun AssignTimeOffScreen(
     navController: NavController,
     timeOffViewModel: TimeOffViewModel
 ) {
+    val appBackgroundColor = Color(0xFFFDFAF3)
+
     LaunchedEffect(Unit) {
         timeOffViewModel.initData()
     }
+
     val employees by timeOffViewModel.employees.collectAsState()
     val leaveTypes by timeOffViewModel.leaveTypes.collectAsState()
     val loading by timeOffViewModel.loading.collectAsState()
@@ -38,7 +42,6 @@ fun AssignTimeOffScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
 
-    // --- Affichage erreurs ---
     LaunchedEffect(error) {
         error?.let {
             snackbarHostState.showSnackbar(it)
@@ -46,14 +49,18 @@ fun AssignTimeOffScreen(
         }
     }
 
+    val today = LocalDate.now()
+    val dateFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.FRANCE)
 
-    val today = remember { LocalDate.now() }
-    val dateFormatter = remember {
-        DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.FRANCE)
-    }
-
+    // -------------------------------
+    // Variables d'état
+    // -------------------------------
     var startDate by remember { mutableStateOf(today) }
     var endDate by remember { mutableStateOf(today) }
+    var showStartDatePicker by remember { mutableStateOf(false) }
+    var showEndDatePicker by remember { mutableStateOf(false) }
+
+    var description by remember { mutableStateOf("") }
 
     var expandedType by remember { mutableStateOf(false) }
     var selectedType by remember { mutableStateOf<LeaveTypeDto?>(null) }
@@ -61,16 +68,8 @@ fun AssignTimeOffScreen(
     var expandedEmployee by remember { mutableStateOf(false) }
     var selectedEmployee by remember { mutableStateOf<SubordinateDto?>(null) }
 
-    var description by remember { mutableStateOf("") }
-
-    var showStartDatePicker by remember { mutableStateOf(false) }
-    var showEndDatePicker by remember { mutableStateOf(false) }
-
-    val startDatePickerState = rememberDatePickerState(
-        initialSelectedDateMillis = startDate.atStartOfDay(ZoneId.of("UTC")).toInstant().toEpochMilli()
-    )
-
     Scaffold(
+        containerColor = appBackgroundColor,
         topBar = {
             TopAppBar(
                 title = { Text("Assign Time Off") },
@@ -78,7 +77,8 @@ fun AssignTimeOffScreen(
                     IconButton(onClick = { navController.popBackStack() }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
-                }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = appBackgroundColor)
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }
@@ -103,25 +103,30 @@ fun AssignTimeOffScreen(
                 .fillMaxSize(),
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
-            // --- TYPES DE CONGÉS ---
+            // --- DROPDOWN TYPE ---
             ExposedDropdownMenuBox(
                 expanded = expandedType,
                 onExpandedChange = { expandedType = it }
             ) {
                 OutlinedTextField(
-                    value = selectedType?.name ?: "",
+                    value = selectedType?.name ?: "Time Off Type",
                     onValueChange = {},
                     readOnly = true,
-                    label = { Text("Time Off type") },
+                    label = { Text("Time Off Type") },
                     trailingIcon = {
                         ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedType)
                     },
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = Color.White,
+                        unfocusedContainerColor = Color.White
+                    ),
                     modifier = Modifier.fillMaxWidth().menuAnchor()
                 )
 
                 ExposedDropdownMenu(
                     expanded = expandedType,
-                    onDismissRequest = { expandedType = false }
+                    onDismissRequest = { expandedType = false },
+                    modifier = Modifier.background(Color.White)
                 ) {
                     leaveTypes.forEach { type ->
                         DropdownMenuItem(
@@ -135,25 +140,30 @@ fun AssignTimeOffScreen(
                 }
             }
 
-            // --- EMPLOYÉS ---
+            // --- DROPDOWN EMPLOYEE ---
             ExposedDropdownMenuBox(
                 expanded = expandedEmployee,
                 onExpandedChange = { expandedEmployee = it }
             ) {
                 OutlinedTextField(
-                    value = selectedEmployee?.name ?: "",
+                    value = selectedEmployee?.name ?: "Employee",
                     readOnly = true,
                     onValueChange = {},
                     label = { Text("Employee") },
                     trailingIcon = {
                         ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedEmployee)
                     },
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = Color.White,
+                        unfocusedContainerColor = Color.White
+                    ),
                     modifier = Modifier.fillMaxWidth().menuAnchor()
                 )
 
                 ExposedDropdownMenu(
                     expanded = expandedEmployee,
-                    onDismissRequest = { expandedEmployee = false }
+                    onDismissRequest = { expandedEmployee = false },
+                    modifier = Modifier.background(Color.White)
                 ) {
                     employees.forEach { emp ->
                         DropdownMenuItem(
@@ -176,9 +186,13 @@ fun AssignTimeOffScreen(
                     label = { Text("Start") },
                     trailingIcon = {
                         IconButton(onClick = { showStartDatePicker = true }) {
-                            Icon(Icons.Filled.DateRange, contentDescription = "Select a date")
+                            Icon(Icons.Filled.DateRange, contentDescription = "Select")
                         }
                     },
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = Color.White,
+                        unfocusedContainerColor = Color.White
+                    ),
                     modifier = Modifier.weight(1f)
                 )
 
@@ -189,9 +203,13 @@ fun AssignTimeOffScreen(
                     label = { Text("End") },
                     trailingIcon = {
                         IconButton(onClick = { showEndDatePicker = true }) {
-                            Icon(Icons.Filled.DateRange, contentDescription = "Select the date")
+                            Icon(Icons.Filled.DateRange, contentDescription = "Select")
                         }
                     },
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = Color.White,
+                        unfocusedContainerColor = Color.White
+                    ),
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -202,12 +220,16 @@ fun AssignTimeOffScreen(
                 onValueChange = { description = it },
                 label = { Text("Description / Reasons") },
                 modifier = Modifier.fillMaxWidth(),
-                minLines = 3
+                minLines = 3,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = Color.White,
+                    unfocusedContainerColor = Color.White
+                )
             )
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.weight(1f))
 
-            // --- BOUTON ---
+            // --- BOUTON ASSIGN ---
             Button(
                 onClick = {
                     if (selectedEmployee == null || selectedType == null) return@Button
@@ -226,23 +248,35 @@ fun AssignTimeOffScreen(
                         }
                     }
                 },
-                modifier = Modifier.fillMaxWidth().height(50.dp)
+                modifier = Modifier.fillMaxWidth().height(50.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFC9372E))
             ) {
                 Text("Assign Time Off")
             }
         }
     }
 
-    // --- DATE PICKERS ---
+    // -------------------------------
+    // DATE PICKERS
+    // -------------------------------
     if (showStartDatePicker) {
+        val dpState = rememberDatePickerState(
+            initialSelectedDateMillis = startDate
+                .atStartOfDay(ZoneId.systemDefault())
+                .toInstant()
+                .toEpochMilli()
+        )
+
         DatePickerDialog(
             onDismissRequest = { showStartDatePicker = false },
+            colors = DatePickerDefaults.colors(containerColor = appBackgroundColor),
             confirmButton = {
                 TextButton(onClick = {
-                    startDatePickerState.selectedDateMillis?.let { millis ->
-                        startDate = Instant.ofEpochMilli(millis)
+                    dpState.selectedDateMillis?.let { millis ->
+                        val newDate = Instant.ofEpochMilli(millis)
                             .atZone(ZoneId.systemDefault()).toLocalDate()
-                        if (endDate.isBefore(startDate)) endDate = startDate
+                        startDate = newDate
+                        if (endDate.isBefore(newDate)) endDate = newDate
                         showStartDatePicker = false
                     }
                 }) { Text("OK") }
@@ -250,21 +284,30 @@ fun AssignTimeOffScreen(
             dismissButton = {
                 TextButton(onClick = { showStartDatePicker = false }) { Text("Cancel") }
             }
-        ) { DatePicker(startDatePickerState) }
+        ) {
+            DatePicker(dpState)
+        }
     }
 
     if (showEndDatePicker) {
-        val endPickerState = rememberDatePickerState(
-            initialSelectedDateMillis = endDate.atStartOfDay(ZoneId.of("UTC")).toInstant().toEpochMilli()
+        val dpState = rememberDatePickerState(
+            initialSelectedDateMillis = endDate
+                .atStartOfDay(ZoneId.systemDefault())
+                .toInstant()
+                .toEpochMilli()
         )
+
         DatePickerDialog(
             onDismissRequest = { showEndDatePicker = false },
+            colors = DatePickerDefaults.colors(containerColor = appBackgroundColor),
             confirmButton = {
                 TextButton(onClick = {
-                    endPickerState.selectedDateMillis?.let { millis ->
-                        val d = Instant.ofEpochMilli(millis)
+                    dpState.selectedDateMillis?.let { millis ->
+                        val newDate = Instant.ofEpochMilli(millis)
                             .atZone(ZoneId.systemDefault()).toLocalDate()
-                        if (!d.isBefore(startDate)) endDate = d
+                        if (!newDate.isBefore(startDate)) {
+                            endDate = newDate
+                        }
                         showEndDatePicker = false
                     }
                 }) { Text("OK") }
@@ -272,6 +315,8 @@ fun AssignTimeOffScreen(
             dismissButton = {
                 TextButton(onClick = { showEndDatePicker = false }) { Text("Cancel") }
             }
-        ) { DatePicker(endPickerState) }
+        ) {
+            DatePicker(dpState)
+        }
     }
 }

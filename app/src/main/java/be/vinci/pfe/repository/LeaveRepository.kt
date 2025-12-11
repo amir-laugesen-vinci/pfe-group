@@ -168,6 +168,15 @@ class LeaveRepository(
         )
     }
 
+    suspend fun validateLeave(leaveId: Int): Boolean {
+        val (uid, password) = requireAuth()
+        return leaveApiService.validateLeave(
+            uid = uid,
+            password = password,
+            leaveId = leaveId
+        )
+    }
+
     suspend fun refuseLeave(leaveId: Int): Boolean {
         val (uid, password) = requireAuth()
         return leaveApiService.refuseLeave(
