@@ -35,7 +35,6 @@ class TimeOffViewModel(
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error
 
-    // --- Mapping type -> couleur ---
     private val _typeColorMap = mutableMapOf<String, Color>()
     val typeColorMap: Map<String, Color> get() = _typeColorMap
 
@@ -71,7 +70,6 @@ class TimeOffViewModel(
             _leaveTypes.value = typesResult
             _timeOffs.value = timeOffsResult.sortedByDescending { it.id }
 
-            // Assigner les couleurs aux types
             assignColorsToTypes(typesResult.map { it.name ?: "Unknown" })
 
         } catch (e: Exception) {
@@ -97,32 +95,24 @@ class TimeOffViewModel(
         isHR: Boolean
     ): LeaveDto {
 
-        val requiresDoubleValidation = validationType == "both"
-
-        val canApprove = when (leave.state) {
-            "confirm" -> true
-            "validate1" -> !requiresDoubleValidation || isHR
-            "refuse" -> true
+        val canApprove: Boolean = when (leave.state) {
+            "confirm", "refuse" -> true
+            "validate1" -> true
             else -> false
         }
 
-        val canRefuse = when (leave.state) {
-            "confirm", "validate1" -> true
-            "validate" -> !requiresDoubleValidation || isHR
-            "refuse" -> true
+        val canRefuse: Boolean = when (leave.state) {
+            "confirm", "validate1", "validate" -> true
             else -> false
         }
 
-        val canValidate = when {
-            !requiresDoubleValidation && leave.state == "confirm" -> isHR
-            requiresDoubleValidation && leave.state == "validate1" -> isHR
-            else -> false
-        }
+
+        val canValidate = false
 
         return leave.copy(
             canApprove = canApprove,
-            canValidate = canValidate,
-            canRefuse = canRefuse
+            canRefuse = canRefuse,
+            canValidate = canValidate
         )
     }
 

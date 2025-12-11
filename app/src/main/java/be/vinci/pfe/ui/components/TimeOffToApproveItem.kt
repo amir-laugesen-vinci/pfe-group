@@ -14,7 +14,7 @@ import be.vinci.pfe.model.dto.LeaveDto
 @Composable
 fun TimeOffToApproveItem(
     timeOff: LeaveDto,
-    typeColorMap: Map<String, Color>, // <- map type -> couleur
+    typeColorMap: Map<String, Color>,
     onApprove: (Int) -> Unit,
     onReject: (Int) -> Unit,
     onEdit: (LeaveDto) -> Unit,
@@ -23,11 +23,11 @@ fun TimeOffToApproveItem(
     val typeColor = typeColorMap[timeOff.typeName] ?: Color.Gray
 
     val statusText = when (timeOff.state) {
-        "confirm" -> "En attente"
-        "validate1" -> "Approuvé partiellement"
-        "validate" -> "Approuvé"
-        "refuse" -> "Refusé"
-        else -> "En attente"
+        "confirm" -> "Pending"
+        "validate1" -> "Partially approved"
+        "validate" -> "Approved"
+        "refuse" -> "Rejected"
+        else -> "Pending"
     }
 
     val statusColor = when (timeOff.state) {
@@ -49,7 +49,7 @@ fun TimeOffToApproveItem(
     ) {
         Row(modifier = Modifier.fillMaxWidth()) {
 
-            // Barre colorée à gauche
+            // Colored bar on the left
             Box(
                 modifier = Modifier
                     .width(6.dp)
@@ -69,7 +69,7 @@ fun TimeOffToApproveItem(
                     verticalAlignment = Alignment.Top
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        // Type avec fond clair et coins arrondis
+                        // Type with light background and rounded corners
                         Text(
                             text = timeOff.typeName ?: "—",
                             style = MaterialTheme.typography.titleMedium,
@@ -89,7 +89,7 @@ fun TimeOffToApproveItem(
                         )
 
                         Text(
-                            text = "Par ${timeOff.employeeName ?: "—"}",
+                            text = "By ${timeOff.employeeName ?: "—"}",
                             style = MaterialTheme.typography.bodySmall,
                             color = Color.DarkGray
                         )
@@ -102,7 +102,7 @@ fun TimeOffToApproveItem(
                         val days = timeOff.numberOfDays ?: 0.0
                         val daysString = if (days % 1.0 == 0.0) days.toInt().toString() else days.toString()
                         Text(
-                            text = "$daysString j.",
+                            text = "$daysString days",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
@@ -118,7 +118,7 @@ fun TimeOffToApproveItem(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                // Boutons Approve / Refuse
+                // Approve / Reject buttons
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (timeOff.canApprove || timeOff.canValidate) {
                         Button(
@@ -137,12 +137,12 @@ fun TimeOffToApproveItem(
                             enabled = buttonsEnabled,
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFC9372E))
                         ) {
-                            Text("Refuse")
+                            Text("Reject")
                         }
                     }
                 }
 
-                // Bouton modifier
+                // Edit dates button
                 if (canEditDates) {
                     Spacer(modifier = Modifier.height(8.dp))
                     OutlinedButton(
