@@ -184,6 +184,15 @@ class LeaveRepository(
         return false
     }
 
+    suspend fun validateLeave(leaveId: Int): Boolean {
+        val (uid, password) = requireAuth()
+        return leaveApiService.validateLeave(
+            uid = uid,
+            password = password,
+            leaveId = leaveId
+        )
+    }
+
     suspend fun refuseLeave(leaveId: Int): Boolean {
         val (uid, password) = requireAuth()
         val isOnline = networkMonitor.currentStatus() == NetworkStatus.AVAILABLE

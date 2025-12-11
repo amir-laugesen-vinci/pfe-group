@@ -10,114 +10,149 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import be.vinci.pfe.model.dto.LeaveDto
-import java.text.SimpleDateFormat
-import java.util.Locale
 
 @Composable
 fun TimeOffToApproveItem(
     timeOff: LeaveDto,
+    typeColorMap: Map<String, Color>,
     onApprove: (Int) -> Unit,
     onReject: (Int) -> Unit,
     onEdit: (LeaveDto) -> Unit,
     buttonsEnabled: Boolean = true
 ) {
+    val typeColor = typeColorMap[timeOff.typeName] ?: Color.Gray
 
-    val typeColor = when (timeOff.typeName) {
-        "Congés Payés" -> Color(0xFF2196F3)
-        "Maladie" -> Color(0xFFFF9800)
-        "Télétravail" -> Color(0xFF4CAF50)
-        "Récupération" -> Color(0xFF9C27B0)
-        else -> Color.Gray
+    val statusText = when (timeOff.state) {
+        "confirm" -> "Pending"
+        "validate1" -> "Partially approved"
+        "validate" -> "Approved"
+        "refuse" -> "Rejected"
+        else -> "Pending"
     }
 
     val statusColor = when (timeOff.state) {
-        "validate", "confirm" -> Color(0xFF4CAF50)
+        "confirm" -> Color(0xFFFF9800)
+        "validate1" -> Color(0xFFFFC107)
+        "validate" -> Color(0xFF4CAF50)
         "refuse" -> Color(0xFFF44336)
         else -> Color(0xFFFF9800)
     }
 
+    val canEditDates = timeOff.state == "confirm" && (timeOff.canApprove || timeOff.canRefuse)
+
     Card(
-        elevation = CardDefaults.cardElevation(3.dp),
+        elevation = CardDefaults.cardElevation(4.dp),
         colors = CardDefaults.cardColors(containerColor = Color(0xFFFDFAF3)),
         modifier = Modifier
             .fillMaxWidth()
-            .padding(bottom = 10.dp)
+            .padding(vertical = 6.dp)
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Row(modifier = Modifier.fillMaxWidth()) {
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            // Colored bar on the left
+            Box(
+                modifier = Modifier
+                    .width(6.dp)
+                    .fillMaxHeight()
+                    .background(typeColor)
+            )
 
-                Box(
-                    modifier = Modifier
-                        .width(4.dp)
-                        .height(40.dp)
-                        .background(typeColor)
-                )
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(12.dp)
+            ) {
 
-                Spacer(modifier = Modifier.width(16.dp))
-
-                Column(modifier = Modifier.weight(1f)) {
-                    timeOff.typeName?.let {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        // Type with light background and rounded corners
                         Text(
-                            text = it,
+                            text = timeOff.typeName ?: "—",
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            color = Color.Black,
+                            modifier = Modifier
+                                .background(color = typeColor.copy(alpha = 0.1f), shape = MaterialTheme.shapes.small)
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+
+                        Spacer(modifier = Modifier.height(4.dp))
+
+                        Text(
+                            text = "${timeOff.dateFrom ?: "-"} - ${timeOff.dateTo ?: "-"}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color.Gray
+                        )
+
+                        Text(
+                            text = "By ${timeOff.employeeName ?: "—"}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color.DarkGray
                         )
                     }
 
-                    Text(
-                        text = "${timeOff.dateFrom ?: "-"} - ${timeOff.dateTo ?: "-"}",
-                        color = Color.Gray,
-                        style = MaterialTheme.typography.bodySmall
-                    )
+                    Column(
+                        horizontalAlignment = Alignment.End,
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        val days = timeOff.numberOfDays ?: 0.0
+                        val daysString = if (days % 1.0 == 0.0) days.toInt().toString() else days.toString()
+                        Text(
+                            text = "$daysString days",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
 
-                    Text(
-                        text = "Par ${timeOff.employeeName ?: "—"}",
-                        color = Color.DarkGray,
-                        style = MaterialTheme.typography.bodySmall
-                    )
+                        Text(
+                            text = statusText,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = statusColor
+                        )
+                    }
                 }
 
-                Text(
-                    text = when (timeOff.state) {
-                        "validate", "confirm" -> "Approuvé"
-                        "refuse" -> "Refusé"
-                        else -> "En attente"
-                    },
-                    color = statusColor,
-                    fontWeight = FontWeight.Bold
-                )
-            }
+                Spacer(modifier = Modifier.height(12.dp))
 
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-
-                Button(
-                    modifier = Modifier.weight(1f),
-                    onClick = { onApprove(timeOff.id) },
-                    enabled = buttonsEnabled
-                ) {
-                    Text("Approve")
+                // Approve / Reject buttons
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (timeOff.canApprove || timeOff.canValidate) {
+                        Button(
+                            onClick = { onApprove(timeOff.id) },
+                            modifier = Modifier.weight(1f),
+                            enabled = buttonsEnabled,
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4CAF50))
+                        ) {
+                            Text("Approve")
+                        }
+                    }
+                    if (timeOff.canRefuse) {
+                        OutlinedButton(
+                            onClick = { onReject(timeOff.id) },
+                            modifier = Modifier.weight(1f),
+                            enabled = buttonsEnabled,
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFC9372E))
+                        ) {
+                            Text("Reject")
+                        }
+                    }
                 }
 
-                OutlinedButton(
-                    modifier = Modifier.weight(1f),
-                    onClick = { onReject(timeOff.id) },
-                    enabled = buttonsEnabled
-                ) {
-                    Text("Refuse")
+                // Edit dates button
+                if (canEditDates) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedButton(
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = { onEdit(timeOff) },
+                        enabled = buttonsEnabled
+                    ) {
+                        Text("Modify the dates")
+                    }
                 }
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            OutlinedButton(
-                modifier = Modifier.fillMaxWidth(),
-                onClick = { onEdit(timeOff) },
-                enabled = buttonsEnabled
-            ) {
-                Text("Modify the dates")
             }
         }
     }
