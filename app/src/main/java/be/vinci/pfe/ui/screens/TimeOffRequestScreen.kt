@@ -63,6 +63,20 @@ fun TimeOffRequestScreen(
     var showEndDatePicker by remember { mutableStateOf(false) }
     var expanded by remember { mutableStateOf(false) }
 
+    // Est-ce qu'on est en mode "Demi-journée" ?
+    var isHalfDayMode by remember { mutableStateOf(false) }
+    // "am" (Matin) ou "pm" (Après-midi)
+    var halfDayPeriod by remember { mutableStateOf("am") }
+    // Raccourci pour accéder aux règles du type sélectionné
+    val selectedTypeRules = uiState.selectedLeaveType
+
+    LaunchedEffect(selectedTypeRules) {
+        // Si le type ne supporte pas les demi-journées, on force le mode "Jour complet"
+        if (selectedTypeRules?.durationType != "half_day" && selectedTypeRules?.durationType != "hour") {
+            isHalfDayMode = false
+        }
+    }
+
     var localError by remember { mutableStateOf<String?>(null) }
 
     Scaffold(
@@ -135,42 +149,107 @@ fun TimeOffRequestScreen(
                         }
                     }
                 }
+                if (selectedTypeRules?.durationType == "half_day" || selectedTypeRules?.durationType == "hour") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "Half Day ?",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = Color.Black
+                        )
+                        Switch(
+                            checked = isHalfDayMode,
+                            onCheckedChange = { isChecked ->
+                                isHalfDayMode = isChecked
+                                if (isChecked) {
+                                    // En mode demi-journée, la fin = le début
+                                    endDate = startDate
+                                }
+                            },
+                            colors = SwitchDefaults.colors(checkedThumbColor = Color(0xFFC9372E))
+                        )
+                    }
+                }
 
                 // --- DATES ---
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = startDate.format(dateFormatter),
-                        onValueChange = {},
-                        label = { Text("Start") },
-                        readOnly = true,
-                        trailingIcon = {
-                            IconButton(onClick = { showStartDatePicker = true }) {
-                                Icon(Icons.Default.DateRange, contentDescription = null)
-                            }
-                        },
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = Color.White,
-                            unfocusedContainerColor = Color.White
-                        ),
-                        modifier = Modifier.weight(1f)
-                    )
+                if (isHalfDayMode) {
+                    // MODE DEMI-JOURNÉE : 1 Date + Choix AM/PM
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        // 1. La Date Unique
+                        OutlinedTextField(
+                            value = startDate.format(dateFormatter),
+                            onValueChange = {},
+                            label = { Text("Date") },
+                            readOnly = true,
+                            trailingIcon = {
+                                IconButton(onClick = { showStartDatePicker = true }) {
+                                    Icon(Icons.Default.DateRange, contentDescription = null)
+                                }
+                            },
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedContainerColor = Color.White,
+                                unfocusedContainerColor = Color.White
+                            ),
+                            modifier = Modifier.weight(1f)
+                        )
 
-                    OutlinedTextField(
-                        value = endDate.format(dateFormatter),
-                        onValueChange = {},
-                        label = { Text("End") },
-                        readOnly = true,
-                        trailingIcon = {
-                            IconButton(onClick = { showEndDatePicker = true }) {
-                                Icon(Icons.Default.DateRange, contentDescription = null)
-                            }
-                        },
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = Color.White,
-                            unfocusedContainerColor = Color.White
-                        ),
-                        modifier = Modifier.weight(1f)
-                    )
+                        // 2. Le Sélecteur AM/PM
+                        // Simple implémentation avec deux boutons ou un Dropdown
+                        Row(modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.SpaceEvenly) {
+                            FilterChip(
+                                selected = halfDayPeriod == "am",
+                                onClick = { halfDayPeriod = "am" },
+                                label = { Text("Morning") },
+                                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color(0xFFFFE0E0))
+                            )
+                            FilterChip(
+                                selected = halfDayPeriod == "pm",
+                                onClick = { halfDayPeriod = "pm" },
+                                label = { Text("Afternoon") },
+                                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color(0xFFFFE0E0))
+                            )
+                        }
+                    }
+                } else {
+                    // MODE CLASSIQUE : Début + Fin (Votre code existant)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = startDate.format(dateFormatter),
+                            onValueChange = {},
+                            label = { Text("Start") },
+                            readOnly = true,
+                            trailingIcon = {
+                                IconButton(onClick = { showStartDatePicker = true }) {
+                                    Icon(Icons.Default.DateRange, contentDescription = null)
+                                }
+                            },
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedContainerColor = Color.White,
+                                unfocusedContainerColor = Color.White
+                            ),
+                            modifier = Modifier.weight(1f)
+                        )
+
+                        OutlinedTextField(
+                            value = endDate.format(dateFormatter),
+                            onValueChange = {},
+                            label = { Text("End") },
+                            readOnly = true,
+                            trailingIcon = {
+                                IconButton(onClick = { showEndDatePicker = true }) {
+                                    Icon(Icons.Default.DateRange, contentDescription = null)
+                                }
+                            },
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedContainerColor = Color.White,
+                                unfocusedContainerColor = Color.White
+                            ),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
 
                 // --- DESCRIPTION ---
@@ -209,17 +288,32 @@ fun TimeOffRequestScreen(
                     onClick = {
                         val allocation = uiState.selectedAllocation
                         if (allocation != null) {
-                            val daysRequested = ChronoUnit.DAYS.between(startDate, endDate) + 1
+                            val daysRequested = if (isHalfDayMode) 0.5 else ChronoUnit.DAYS.between(startDate, endDate) + 1.0
                             val limit = allocation.numberOfDays ?: 0.0
-                            if (daysRequested > limit) {
-                                localError = "Insufficient balance ! You are asking $daysRequested days but you only have ${allocation.numberOfDays}."
-                            } else {
+
+                            // --- NOUVELLE LOGIQUE DE VALIDATION ---
+
+                            // Cas 1 : Le solde est positif mais insuffisant (ex: Reste 2 jours, demande de 5) -> ON BLOQUE
+                            if (limit > 0 && daysRequested > limit) {
+                                localError = "Insufficient balance! Asking $daysRequested days, but only $limit left."
+                            }
+
+                            else {
                                 localError = null
-                                viewModel.submitRequest(startDate, endDate, description)
-                                // navController.popBackStack()
+
+                                val finalStartDate = startDate
+                                val finalEndDate = if (isHalfDayMode) startDate else endDate
+
+                                viewModel.submitRequest(
+                                    startDate = finalStartDate,
+                                    endDate = finalEndDate,
+                                    description = description,
+                                    isHalfDay = isHalfDayMode,
+                                    halfDayPeriod = halfDayPeriod
+                                )
                             }
                         } else {
-                            localError = "PLease select a time off type."
+                            localError = "Please select a time off type."
                         }
                     },
                     enabled = uiState.selectedAllocation != null,

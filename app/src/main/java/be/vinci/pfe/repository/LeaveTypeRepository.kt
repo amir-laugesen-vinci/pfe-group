@@ -50,4 +50,9 @@ class LeaveTypeRepository(
 
         return types
     }
+
+    suspend fun getLeaveTypeById(id: Int): LeaveTypeDto? {
+        val entity = leaveTypeDao.getTypeById(id)
+        return entity?.toDto()
+    }
 }

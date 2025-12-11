@@ -57,7 +57,6 @@ class AppContainer(context: Context) {
         leaveApiService = leaveApiService,
         authRepository = authRepository,
         employeeApiService = employeeApiService,
-        profileRepository = profileRepository,
         networkMonitor = networkMonitor,
         leaveDao = db.leaveDao(),
         context = context

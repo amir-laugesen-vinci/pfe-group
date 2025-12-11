@@ -25,7 +25,6 @@ class LeaveRepository(
     private val leaveApiService: LeaveApiService,
     private val authRepository: AuthRepository,
     private val employeeApiService: EmployeeApiService,
-    private val profileRepository: ProfileRepository,
     private val networkMonitor: NetworkMonitor,
     private val leaveDao: LeaveDao,
     private val context: Context
@@ -211,9 +210,12 @@ class LeaveRepository(
     suspend fun createLeave(
         employeeId: Int,
         typeId: Int,
+        typeName: String,
         dateFrom: String,
         dateTo: String,
-        name: String
+        name: String,
+        isHalfDay: Boolean = false,
+        halfDayPeriod: String? = null
     ) {
         // A. Création de l'objet local (ID Local auto-généré, RemoteID null)
         val localLeave = LeaveEntity(
@@ -222,11 +224,11 @@ class LeaveRepository(
             employeeId = employeeId,
             employeeName = null, // On pourra le compléter si besoin via un join ou autre repo
             typeId = typeId,
-            typeName = null,
+            typeName = typeName,
             state = "confirm", // Statut par défaut "En attente" (nom technique Odoo souvent 'confirm')
             dateFrom = dateFrom,
             dateTo = dateTo,
-            numberOfDays = 0.0, // Sera calculé par Odoo au retour
+            numberOfDays = if (isHalfDay) 0.5 else 0.0, // Sera calculé par Odoo au retour
             name = name,
             department = null,
             totalAlloc = 0,
@@ -234,7 +236,9 @@ class LeaveRepository(
             syncStatus = SyncStatus.TO_ADD, // IMPORTANT : Marqué pour envoi
             canApprove = false,
             canRefuse = false,
-            canValidate = false
+            canValidate = false,
+            isHalfDay = isHalfDay,
+            halfDayPeriod = halfDayPeriod
         )
 
         // B. Sauvegarde immédiate en DB -> L'UI affiche le congé tout de suite
@@ -251,7 +255,9 @@ class LeaveRepository(
                     typeId = typeId,
                     dateFrom = dateFrom,
                     dateTo = dateTo,
-                    name = name
+                    name = name,
+                    isHalfDay = isHalfDay,       // Transmis à l'API
+                    halfDayPeriod = halfDayPeriod // Transmis à l'API
                 )
 
                 if (odooId > 0) {
@@ -291,7 +297,9 @@ class LeaveRepository(
                         typeId = leave.typeId,
                         dateFrom = leave.dateFrom,
                         dateTo = leave.dateTo,
-                        name = leave.name ?: ""
+                        name = leave.name ?: "",
+                        isHalfDay = leave.isHalfDay ?: false,
+                        halfDayPeriod = leave.halfDayPeriod
                     )
 
                     if (odooId > 0) {
