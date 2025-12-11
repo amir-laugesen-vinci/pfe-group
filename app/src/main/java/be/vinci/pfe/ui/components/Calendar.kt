@@ -1,9 +1,11 @@
 package be.vinci.pfe.ui.components
 
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
-import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.InsetDrawable
 import android.text.style.ForegroundColorSpan
 import android.text.style.RelativeSizeSpan
 import android.text.style.StyleSpan
@@ -44,7 +46,6 @@ import org.threeten.bp.LocalDate
 private object CalendarTheme {
     val BackgroundColor = Color(0xFFFDFAF3)
     val PrimaryColor = Color(0xFFC9372E)
-    // On utilise la couleur primaire pleine pour la sélection native (boules)
     val SelectionColor = Color(0xFFC9372E)
     val TextColor = Color(0xFF000000)
     val IconColor = Color(0xFF6B7280)
@@ -60,9 +61,36 @@ data class BlockedPeriod(
     val colorInt: Int,
     val leaveId: Int,
     val typeName: String,
-    val status: String,
+    val status: String, // "validate", "validate1", "pending", "refuse"
     val description: String?
-)
+) {
+    /**
+     * Retourne la couleur associée au statut du congé
+     * (au lieu de la couleur du type de congé)
+     */
+    fun getStatusColor(): Int {
+        return when (status) {
+            "validate" -> android.graphics.Color.parseColor("#4CAF50") // Vert
+            "validate1" -> android.graphics.Color.parseColor("#2196F3") // Bleu
+            "pending", "confirm" -> android.graphics.Color.parseColor("#FF9800") // Orange
+            "refuse" -> android.graphics.Color.parseColor("#F44336") // Rouge
+            else -> colorInt // Couleur par défaut du type de congé
+        }
+    }
+
+    /**
+     * Version Compose de getStatusColor()
+     */
+    fun getStatusColorCompose(): Color {
+        return when (status) {
+            "validate" -> Color(0xFF4CAF50) // Vert
+            "validate1" -> Color(0xFF2196F3) // Bleu
+            "pending", "confirm" -> Color(0xFFFF9800) // Orange
+            "refuse" -> Color(0xFFF44336) // Rouge
+            else -> Color(colorInt) // Couleur par défaut du type de congé
+        }
+    }
+}
 
 // ============================================================================
 // COMPOSABLE PRINCIPAL
@@ -79,13 +107,9 @@ fun CustomCalendar(
     var calendarMode by remember { mutableStateOf(CalendarMode.MONTHS) }
     var showCancelButton by remember { mutableStateOf(false) }
     var calendarViewRef by remember { mutableStateOf<MaterialCalendarView?>(null) }
-
-    // On garde la trace de la sélection, mais on ne l'utilise plus pour dessiner nous-mêmes
     var currentSelectedDays by remember { mutableStateOf<List<CalendarDay>>(emptyList()) }
-
     val interactionSource = remember { MutableInteractionSource() }
 
-    // Calculs
     val allBlockedDays = remember(blockedPeriods) { computeBlockedDays(blockedPeriods) }
     val decoratorData = remember(blockedPeriods) { computeDecoratorData(blockedPeriods) }
 
@@ -137,7 +161,7 @@ private fun CalendarViewContainer(
     calendarMode: CalendarMode,
     calendarViewRef: MaterialCalendarView?,
     onCalendarViewCreated: (MaterialCalendarView) -> Unit,
-    decoratorData: Map<Pair<Int, String>, Set<CalendarDay>>,
+    decoratorData: Map<Triple<Int, String, String>, Set<CalendarDay>>,
     allBlockedDays: Set<CalendarDay>,
     blockedPeriods: List<BlockedPeriod>,
     onRangeSelected: (LocalDate, LocalDate) -> Unit,
@@ -178,19 +202,54 @@ private fun CalendarViewContainer(
 @Composable
 private fun ViewModeToggleButton(calendarMode: CalendarMode, onToggle: () -> Unit, modifier: Modifier = Modifier) {
     IconButton(onClick = onToggle, modifier = modifier) {
-        Icon(imageVector = if (calendarMode == CalendarMode.MONTHS) Icons.Default.DateRange else Icons.Default.CalendarMonth, contentDescription = "View", tint = CalendarTheme.IconColor)
+        Icon(
+            imageVector = if (calendarMode == CalendarMode.MONTHS) Icons.Default.DateRange else Icons.Default.CalendarMonth,
+            contentDescription = "View",
+            tint = CalendarTheme.IconColor
+        )
     }
 }
 
 @Composable
 private fun CancelSelectionButton(visible: Boolean, onCancel: () -> Unit, interactionSource: MutableInteractionSource) {
-    AnimatedVisibility(visible = visible, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
-        Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), contentAlignment = Alignment.Center) {
-            Surface(modifier = Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(CalendarTheme.ButtonCornerRadius)).clickable(interactionSource = interactionSource, indication = null, onClick = onCancel), color = CalendarTheme.CancelButtonColor, shadowElevation = 4.dp, shape = RoundedCornerShape(CalendarTheme.ButtonCornerRadius) ) {
-                Row(modifier = Modifier.fillMaxSize(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                    Icon(imageVector = Icons.Default.Close, contentDescription = "Cancel", tint = Color.White, modifier = Modifier.size(20.dp))
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn() + expandVertically(),
+        exit = fadeOut() + shrinkVertically()
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .clip(RoundedCornerShape(CalendarTheme.ButtonCornerRadius))
+                    .clickable(interactionSource = interactionSource, indication = null, onClick = onCancel),
+                color = CalendarTheme.CancelButtonColor,
+                shadowElevation = 4.dp,
+                shape = RoundedCornerShape(CalendarTheme.ButtonCornerRadius)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Cancel",
+                        tint = Color.White,
+                        modifier = Modifier.size(20.dp)
+                    )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(text = "Cancel Selection", color = Color.White, style = MaterialTheme.typography.labelLarge)
+                    Text(
+                        text = "Cancel Selection",
+                        color = Color.White,
+                        style = MaterialTheme.typography.labelLarge
+                    )
                 }
             }
         }
@@ -199,20 +258,22 @@ private fun CancelSelectionButton(visible: Boolean, onCancel: () -> Unit, intera
 
 private fun computeBlockedDays(blockedPeriods: List<BlockedPeriod>): Set<CalendarDay> {
     return blockedPeriods.flatMap { period ->
-        generateSequence(period.start) { date -> if (date.isBefore(period.end)) date.plusDays(1) else null }
+        generateSequence(period.start) { date ->
+            if (date.isBefore(period.end)) date.plusDays(1) else null
+        }
             .map { date -> CalendarDay.from(date.year, date.monthValue, date.dayOfMonth) }
             .toSet()
     }.toSet()
 }
 
-private fun computeDecoratorData(blockedPeriods: List<BlockedPeriod>): Map<Pair<Int, String>, Set<CalendarDay>> {
-    val dataMap = mutableMapOf<Pair<Int, String>, MutableSet<CalendarDay>>()
+private fun computeDecoratorData(blockedPeriods: List<BlockedPeriod>): Map<Triple<Int, String, String>, Set<CalendarDay>> {
+    val dataMap = mutableMapOf<Triple<Int, String, String>, MutableSet<CalendarDay>>()
     blockedPeriods.forEach { period ->
         var current = period.start
         while (!current.isAfter(period.end)) {
             val day = CalendarDay.from(current.year, current.monthValue, current.dayOfMonth)
             val type = determinePeriodType(current, period.start, period.end)
-            dataMap.getOrPut(Pair(period.colorInt, type)) { mutableSetOf() }.add(day)
+            dataMap.getOrPut(Triple(period.colorInt, type, period.status)) { mutableSetOf() }.add(day)
             current = current.plusDays(1)
         }
     }
@@ -238,20 +299,29 @@ private fun createMaterialCalendarView(
 ): MaterialCalendarView {
     val contextThemeWrapper = ContextThemeWrapper(context, androidx.appcompat.R.style.Theme_AppCompat_Light)
     return MaterialCalendarView(contextThemeWrapper).apply {
-        state().edit().setFirstDayOfWeek(DayOfWeek.SUNDAY).setCalendarDisplayMode(calendarMode).commit()
+        state().edit()
+            .setFirstDayOfWeek(DayOfWeek.SUNDAY)
+            .setCalendarDisplayMode(calendarMode)
+            .commit()
         showOtherDates = MaterialCalendarView.SHOW_DEFAULTS
-
-        // RETOUR À LA NORMALE : On utilise la couleur pleine pour les "boules" de sélection natives
         selectionColor = CalendarTheme.SelectionColor.toArgb()
-
         setSelectionMode(SELECTION_MODE_SINGLE)
     }
+}
+
+/**
+ * Réduit proportionnellement les rayons si la vue est trop petite.
+ * Empêche le crash "Path definition" quand radius > height/2.
+ */
+private fun clampRadii(radii: FloatArray, width: Float, height: Float): FloatArray {
+    val maxRadius = (if (width < height) width else height) / 2f
+    return radii.map { r -> if (r > maxRadius) maxRadius else r }.toFloatArray()
 }
 
 private fun updateCalendarView(
     view: MaterialCalendarView,
     calendarMode: CalendarMode,
-    decoratorData: Map<Pair<Int, String>, Set<CalendarDay>>,
+    decoratorData: Map<Triple<Int, String, String>, Set<CalendarDay>>,
     allBlockedDays: Set<CalendarDay>,
     blockedPeriods: List<BlockedPeriod>,
     onRangeSelected: (LocalDate, LocalDate) -> Unit,
@@ -269,20 +339,16 @@ private fun updateCalendarView(
 
     view.removeDecorators()
 
-    // 1. Appliquer les décorateurs pour les congés existants (Barres esthétiques)
     view.addDecorator(TextVisibilityDecorator())
-    decoratorData.forEach { (key, days) ->
-        val (color, type) = key
-        val drawable = createAestheticDrawable(type, color)
-        view.addDecorator(BlockedDayDecorator(days, drawable))
-    }
 
-    // SUPPRESSION DU BLOC QUI DESSINAIT LA BARRE CONTINUE SUR LA SÉLECTION
-    // On laisse la librairie gérer l'affichage des "boules" natives.
+    decoratorData.forEach { (key, days) ->
+        val (color, type, status) = key
+        val drawable = createAestheticDrawable(type, color, status)
+        view.addDecorator(BlockedDayDecorator(days, drawable, status))
+    }
 
     view.addDecorator(TodayDecorator())
 
-    // LISTENERS
     view.setOnDateChangedListener { widget, date, selected ->
         if (allBlockedDays.contains(date)) {
             if (selected) widget.setDateSelected(date, false)
@@ -324,8 +390,6 @@ private fun updateCalendarView(
             } else {
                 onSelectionChanged(dates)
                 onRangeSelected(dates.first().date, dates.last().date)
-
-                // On garde la sélection native active pour voir les boules
                 onShowCancelButton(false)
             }
         }
@@ -335,29 +399,112 @@ private fun updateCalendarView(
 }
 
 // ============================================================================
-// DESSIN ESTHÉTIQUE (POUR LES CONGÉS DÉJÀ POSÉS)
+// FABRIQUE DE DRAWABLES (GERANT LES STYLES)
 // ============================================================================
 
-private fun createAestheticDrawable(type: String, color: Int): Drawable {
+private fun createAestheticDrawable(type: String, color: Int, status: String): Drawable {
     val radius = 50f
-    val gradientDrawable = GradientDrawable().apply {
-        shape = GradientDrawable.RECTANGLE
-        setColor(color)
-        cornerRadii = when (type) {
-            "SINGLE" -> floatArrayOf(radius, radius, radius, radius, radius*2, radius*2, radius*2, radius*2)
-            "START" -> floatArrayOf(radius, radius, 0f, 0f, 0f, 0f, radius*2, radius*2)
-            "END" -> floatArrayOf(0f, 0f, radius, radius, radius*2, radius*2, 0f, 0f)
-            else -> floatArrayOf(0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f)
+    val radii = when (type) {
+        "SINGLE" -> floatArrayOf(radius, radius, radius, radius, radius*2, radius*2, radius*2, radius*2)
+        "START" -> floatArrayOf(radius, radius, 0f, 0f, 0f, 0f, radius*2, radius*2)
+        "END" -> floatArrayOf(0f, 0f, radius, radius, radius*2, radius*2, 0f, 0f)
+        else -> floatArrayOf(0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f)
+    }
+
+    // Définir les couleurs selon le statut
+    val statusColor = when (status) {
+        "validate" -> android.graphics.Color.parseColor("#4CAF50") // Vert
+        "validate1" -> android.graphics.Color.parseColor("#2196F3") // Bleu
+        "pending", "confirm" -> android.graphics.Color.parseColor("#FF9800") // Orange
+        "refuse" -> android.graphics.Color.parseColor("#F44336") // Rouge
+        else -> color // Couleur par défaut
+    }
+
+    return when (status) {
+        "validate" -> {
+            // APPROVED -> BARRE PLEINE VERTE
+            SafeFilledDrawable(statusColor, radii)
+        }
+        "validate1" -> {
+            // APPROVED L1 -> HACHURÉ BLEU
+            HatchedDrawable(statusColor, radii)
+        }
+        "pending", "confirm" -> {
+            // PENDING -> HACHURÉ ORANGE
+            HatchedDrawable(statusColor, radii)
+        }
+        "refuse" -> {
+            // REFUSED -> FINE LIGNE CONTINUE ROUGE
+            RefusedLineDrawable(statusColor)
+        }
+        else -> {
+            // Par défaut -> BARRE PLEINE
+            SafeFilledDrawable(statusColor, radii)
         }
     }
-    return InsetDrawable(gradientDrawable, 0, 15, 0, 15)
 }
 
-private class BlockedDayDecorator(private val days: Set<CalendarDay>, private val drawable: Drawable) : DayViewDecorator {
+/**
+ * Remplace InsetDrawable + GradientDrawable.
+ * Dessine un rectangle plein avec des marges de sécurité.
+ * Si la hauteur est trop petite, les marges sont réduites proportionnellement.
+ */
+private class SafeFilledDrawable(val color: Int, val rawRadii: FloatArray) : Drawable() {
+    private val paint = Paint().apply {
+        color = this@SafeFilledDrawable.color
+        style = Paint.Style.FILL
+        isAntiAlias = true
+    }
+    private val path = Path()
+    private val desiredInset = 15f
+
+    override fun draw(canvas: Canvas) {
+        val width = bounds.width().toFloat()
+        val height = bounds.height().toFloat()
+
+        if (width <= 0 || height <= 0) return
+
+        val safeInset = if (height > desiredInset * 3) desiredInset else height * 0.1f
+        val rect = RectF(0f, safeInset, width, height - safeInset)
+
+        val safeRadii = clampRadii(rawRadii, rect.width(), rect.height())
+
+        path.reset()
+        path.addRoundRect(rect, safeRadii, Path.Direction.CW)
+
+        canvas.drawPath(path, paint)
+    }
+
+    override fun setAlpha(alpha: Int) { paint.alpha = alpha }
+    override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) { paint.colorFilter = colorFilter }
+    override fun getOpacity(): Int = android.graphics.PixelFormat.TRANSLUCENT
+
+    override fun getConstantState(): ConstantState {
+        return SafeFilledDrawableConstantState(color, rawRadii)
+    }
+
+    private class SafeFilledDrawableConstantState(
+        private val color: Int,
+        private val radii: FloatArray
+    ) : ConstantState() {
+        override fun newDrawable(): Drawable = SafeFilledDrawable(color, radii)
+        override fun getChangingConfigurations(): Int = 0
+    }
+}
+
+private class BlockedDayDecorator(
+    private val days: Set<CalendarDay>,
+    private val drawable: Drawable,
+    private val status: String
+) : DayViewDecorator {
     override fun shouldDecorate(day: CalendarDay): Boolean = days.contains(day)
     override fun decorate(view: DayViewFacade) {
         view.setBackgroundDrawable(drawable)
-        view.addSpan(ForegroundColorSpan(android.graphics.Color.WHITE))
+
+        // Seul l'état "refuse" garde le texte noir, les autres en blanc
+        if (status != "refuse") {
+            view.addSpan(ForegroundColorSpan(android.graphics.Color.WHITE))
+        }
         view.addSpan(StyleSpan(Typeface.BOLD))
     }
 }
@@ -376,7 +523,19 @@ private class TodayDecorator : DayViewDecorator {
     override fun shouldDecorate(day: CalendarDay): Boolean = day == today
     override fun decorate(view: DayViewFacade) {
         view.addSpan(object : android.text.style.LineBackgroundSpan {
-            override fun drawBackground(c: android.graphics.Canvas, p: android.graphics.Paint, l: Int, r: Int, t: Int, b: Int, b2: Int, txt: CharSequence, s: Int, e: Int, ln: Int) {
+            override fun drawBackground(
+                c: android.graphics.Canvas,
+                p: android.graphics.Paint,
+                l: Int,
+                r: Int,
+                t: Int,
+                b: Int,
+                b2: Int,
+                txt: CharSequence,
+                s: Int,
+                e: Int,
+                ln: Int
+            ) {
                 val aestheticPaint = android.graphics.Paint().apply {
                     color = CalendarTheme.PrimaryColor.toArgb()
                     style = android.graphics.Paint.Style.STROKE
@@ -387,5 +546,125 @@ private class TodayDecorator : DayViewDecorator {
                 c.drawCircle((l + r) / 2f, (t + b) / 2f, 38f, aestheticPaint)
             }
         })
+    }
+}
+
+// ============================================================================
+// DRAWABLES PERSONNALISÉS (POUR ÉVITER LES CRASHS)
+// ============================================================================
+
+/**
+ * Dessine des hachures en diagonale.
+ * Gère correctement les dimensions pour ne pas crasher si la vue est trop petite.
+ */
+private class HatchedDrawable(val color: Int, val rawRadii: FloatArray) : Drawable() {
+    private val paint = Paint().apply {
+        color = this@HatchedDrawable.color
+        style = Paint.Style.STROKE
+        strokeWidth = 4f
+        isAntiAlias = true
+    }
+    private val borderPaint = Paint().apply {
+        color = this@HatchedDrawable.color
+        style = Paint.Style.STROKE
+        strokeWidth = 3f
+        isAntiAlias = true
+    }
+
+    private val clipPath = Path()
+    private val borderPath = Path()
+    private val desiredInset = 15f
+
+    override fun draw(canvas: Canvas) {
+        val width = bounds.width().toFloat()
+        val height = bounds.height().toFloat()
+
+        if (width <= 0 || height <= 0) return
+
+        val safeInset = if (height > desiredInset * 3) desiredInset else height * 0.1f
+        val rect = RectF(0f, safeInset, width, height - safeInset)
+
+        val safeRadii = clampRadii(rawRadii, rect.width(), rect.height())
+
+        clipPath.reset()
+        clipPath.addRoundRect(rect, safeRadii, Path.Direction.CW)
+
+        borderPath.reset()
+        borderPath.addRoundRect(rect, safeRadii, Path.Direction.CW)
+
+        canvas.save()
+        try {
+            canvas.clipPath(clipPath)
+
+            val step = 12f
+            var x = -height
+            val limit = width + height
+            while (x < limit) {
+                canvas.drawLine(x, 0f, x + height, height, paint)
+                x += step
+            }
+        } catch (e: Exception) {
+            // Sécurité ultime : si le clip échoue, on ne dessine pas les hachures mais on ne crash pas
+        } finally {
+            canvas.restore()
+        }
+
+        canvas.drawPath(borderPath, borderPaint)
+    }
+
+    override fun setAlpha(alpha: Int) { paint.alpha = alpha }
+    override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) { paint.colorFilter = colorFilter }
+    override fun getOpacity(): Int = android.graphics.PixelFormat.TRANSLUCENT
+
+    override fun getConstantState(): ConstantState {
+        return HatchedDrawableConstantState(color, rawRadii)
+    }
+
+    private class HatchedDrawableConstantState(
+        private val color: Int,
+        private val radii: FloatArray
+    ) : ConstantState() {
+        override fun newDrawable(): Drawable = HatchedDrawable(color, radii)
+        override fun getChangingConfigurations(): Int = 0
+    }
+}
+
+/**
+ * Dessine une fine ligne au centre (pour les statuts REFUSÉ).
+ * Remplace InsetDrawable pour éviter les crashs de hauteurs négatives.
+ */
+private class RefusedLineDrawable(val color: Int) : Drawable() {
+    private val paint = Paint().apply {
+        color = this@RefusedLineDrawable.color
+        style = Paint.Style.STROKE
+        strokeWidth = 5f
+        isAntiAlias = true
+    }
+
+    override fun draw(canvas: Canvas) {
+        val width = bounds.width().toFloat()
+        val height = bounds.height().toFloat()
+
+        if (width <= 0 || height <= 0) return
+
+        val centerY = height / 2f
+        val marginX = width * 0.1f
+
+        canvas.drawLine(marginX, centerY, width - marginX, centerY, paint)
+    }
+
+    override fun setAlpha(alpha: Int) { paint.alpha = alpha }
+    override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) { paint.colorFilter = colorFilter }
+    override fun getOpacity(): Int = android.graphics.PixelFormat.TRANSLUCENT
+
+    override fun getConstantState(): ConstantState {
+        return RefusedLineDrawableConstantState(color)
+    }
+
+    private class RefusedLineDrawableConstantState(
+        private val color: Int
+    ) : ConstantState() {
+        override fun newDrawable(): Drawable = RefusedLineDrawable(color)
+        override fun getChangingConfigurations(): Int = 0
     }
 }

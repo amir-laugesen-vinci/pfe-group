@@ -286,7 +286,7 @@ fun HomeScreen(
                     Spacer(Modifier.width(8.dp))
                     Text("New Request", fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 }
-            } else {
+            } else if(currentUser?.role != Role.LEAD){
                 // Mode "Employé" -> Assigner (Gradient)
                 Box(
                     modifier = Modifier
@@ -306,6 +306,7 @@ fun HomeScreen(
                         Text("Assign to ${viewedEmployee!!.name}", fontSize = 18.sp, fontWeight = FontWeight.Bold)
                     }
                 }
+
             }
 
             // 3. Boutons Secondaires
@@ -332,14 +333,18 @@ fun HomeScreen(
                 }
 
                 // Bouton Approve
-                OutlinedButton(
-                    onClick = { navController.navigate("approval") },
-                    modifier = Modifier.weight(1f).height(50.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = primaryRed),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, primaryRed.copy(alpha = 0.5f))
-                ) {
-                    Text("Approve", fontWeight = FontWeight.SemiBold)
+                 if(currentUser?.role != Role.EMPLOYEE){
+                    OutlinedButton(
+                        onClick = { navController.navigate("approval") },
+                        modifier = Modifier.weight(1f).height(50.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = primaryRed),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, primaryRed.copy(alpha = 0.5f))
+                    ){if(currentUser?.role == Role.LEAD)
+                        Text("My team requests", fontWeight = FontWeight.SemiBold)
+                    else
+                        Text("Approve", fontWeight = FontWeight.SemiBold)
+                    }
                 }
             }
 
