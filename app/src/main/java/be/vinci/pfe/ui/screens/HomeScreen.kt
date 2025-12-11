@@ -24,7 +24,6 @@ import be.vinci.pfe.ui.components.CustomCalendar
 import be.vinci.pfe.ui.components.EmptyAllocationContent
 import be.vinci.pfe.ui.components.EmployeeSelector
 import be.vinci.pfe.ui.components.TimeOffItem
-import be.vinci.pfe.ui.theme.getOdooColor
 import be.vinci.pfe.viewmodel.HomeViewModel
 import org.threeten.bp.LocalDate
 import org.threeten.bp.LocalDateTime
@@ -32,6 +31,7 @@ import org.threeten.bp.ZoneId
 import org.threeten.bp.format.DateTimeFormatter
 import java.util.Locale
 import androidx.compose.ui.platform.LocalContext
+import be.vinci.pfe.ui.theme.LeaveTypeColors
 import be.vinci.pfe.worker.EmployeeLeavesPollingScheduler
 import be.vinci.pfe.worker.ManagerRequestsPollingScheduler
 
@@ -53,8 +53,7 @@ fun HomeScreen(
     val allocations by viewModel.allocations.collectAsState()
     val rawTimeOffs by viewModel.timeOffs.collectAsState()
     val teamMembers by viewModel.teamMembers.collectAsState()
-    val viewedEmployee by viewModel.viewedEmployee.collectAsState() // null = Moi
-    val allLeaveTypes by viewModel.allLeaveTypes.collectAsState()
+    val viewedEmployee by viewModel.viewedEmployee.collectAsState()
 
     var selectedLeaveDetail by remember { mutableStateOf<BlockedPeriod?>(null) }
 
@@ -88,15 +87,10 @@ fun HomeScreen(
             val end = parseDate(leave.dateTo)
             if (start == null || end == null) return@mapNotNull null
 
-            val colorInt = when (leave.state) {
-                "validate" -> Color(0xFF4CAF50).toArgb()
-                "validate1" -> Color(0xFF2196F3).toArgb()
-                "confirm" -> Color(0xFFFF9800).toArgb()
-                "refuse" -> Color(0xFFF44336).toArgb()
-                else -> Color.Gray.toArgb()
-            }
+            // ⚡ Nouveau : récupération de la couleur depuis le singleton LeaveTypeColors
+            val typeColor = LeaveTypeColors.typeColorMap[leave.typeName] ?: Color.Gray
             BlockedPeriod(
-                start, end, colorInt, leave.id,
+                start, end, typeColor.toArgb(), leave.id,
                 leave.typeName ?: "Leave",
                 leave.state ?: "Unknown",
                 leave.name
@@ -351,11 +345,10 @@ fun HomeScreen(
             Text("No recent requests.", color = Color.Gray, modifier = Modifier.padding(bottom = 32.dp))
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                rawTimeOffs.sortedByDescending { it.dateFrom }.forEach { leave ->
-                    val typeId = leave.typeId
-                    val linkedType = allLeaveTypes[typeId]
-                    val color = getOdooColor(linkedType?.color)
-                    TimeOffItem(leave, color)
+                rawTimeOffs.sortedByDescending { it.id }.forEach { leave ->
+                    // ⚡ Nouveau : récupération de la couleur depuis le singleton LeaveTypeColors
+                    val typeColor = LeaveTypeColors.typeColorMap[leave.typeName] ?: Color(0xFFC9372E)
+                    TimeOffItem(timeOff = leave, typeColorOverride = typeColor)
                 }
             }
             Spacer(Modifier.height(80.dp))
@@ -368,7 +361,7 @@ fun HomeScreen(
 
         AlertDialog(
             onDismissRequest = { selectedLeaveDetail = null },
-            icon = { Icon(Icons.Default.DateRange, null, tint = Color(leave.colorInt)) },
+            icon = { Icon(Icons.Default.DateRange, null, tint = LeaveTypeColors.typeColorMap[leave.typeName] ?: Color(0xFFC9372E)) },
             title = {
                 Text(text = leave.typeName, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             },
@@ -379,7 +372,7 @@ fun HomeScreen(
                         Text(
                             text = when (leave.status) {
                                 "validate" -> "Approved"
-                                "validate1" -> "Approved (Level 1)"
+                                "validate1" -> "Partially approved"
                                 "confirm" -> "Pending"
                                 "refuse" -> "Refused"
                                 else -> leave.status
