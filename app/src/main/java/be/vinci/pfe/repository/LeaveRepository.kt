@@ -123,14 +123,13 @@ class LeaveRepository(
      * Congés d'un employé (hr.employee.id).
      */
     suspend fun getLeavesByEmployee(employeeId: Int): List<LeaveDto> {
-        val (uid, password) = requireAuth()
-        return leaveApiService.getLeavesByEmployee(
-            uid = uid,
-            password = password,
-            employeeId = employeeId
-        )
-//        val leaves = leaveDao.getAllLeaves()
-//        return leaves.
+        // On réutilise getAllLeaves(), qui :
+        //  - va chercher sur l'API + met à jour la DB si on est en ligne
+        //  - lit uniquement la DB si on est hors ligne
+        val allLeaves = getAllLeaves()
+
+        // On ne garde que les congés de l'employé demandé
+        return allLeaves.filter { it.employeeId == employeeId }
     }
 
     /**

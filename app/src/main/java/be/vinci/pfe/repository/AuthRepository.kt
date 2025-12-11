@@ -19,36 +19,51 @@ class AuthRepository(
 
     /**
      * Tente un login sur Odoo.
+     *
      * Si OK :
-     *  - on reset la DB locale (pour éviter de garder les données d'un autre user)
+     *  - si c'est un AUTRE utilisateur que le précédent -> on wipe la DB locale
      *  - on stocke les credentials
      *  - on insère le user dans la DB
-     * Si KO : on renvoie null.
+     *
+     * Si KO : on renvoie null et on ne touche pas à la DB locale.
      */
     suspend fun login(email: String, password: String): AuthSessionDto? {
         android.util.Log.d("AuthRepository", "login() called with email=$email")
 
+        // On récupère l'éventuel user déjà stocké
+        val previousUid = secureStorageService.getUid()
+        val previousLogin = secureStorageService.getLogin()
+
+        // Appel Odoo
         val session = authApiService.login(email, password)
 
         android.util.Log.d("AuthRepository", "authApiService.login() returned session=$session")
 
         if (session == null) {
+            // Pas de login → on ne touche pas à la DB ni aux credentials
             return null
         }
 
-        // 🔴 TRÈS IMPORTANT :
-        // Nouveau login = potentiellement nouvel utilisateur
-        // ⇒ on wipe complètement la DB locale pour ne garder AUCUNE donnée de l'ancien user.
-        resetLocalData()
+        // Est-ce le même utilisateur qu'avant ?
+        val isSameUser =
+            previousUid != null &&
+                    previousLogin != null &&
+                    previousUid == session.uid &&
+                    previousLogin == session.login
 
-        // Stocker les credentials du NOUVEL utilisateur
+        // 🔴 Si ce n'est PAS le même user → on vide TOUTE la DB locale
+        if (!isSameUser) {
+            resetLocalData()
+        }
+
+        // On stocke les credentials du user courant
         secureStorageService.saveCredentials(
             uid = session.uid,
             login = session.login,
             password = password
         )
 
-        // Get user infos
+        // Get user infos depuis Odoo
         val user: UserDto = profileApiService.getCurrentUser(session.uid, password)
 
         val userInDb = UserEntity(
@@ -79,8 +94,8 @@ class AuthRepository(
     /**
      * Reset complet de la base locale.
      * Utilisé :
-     * - au login (pour repartir sur une base propre)
-     * - au logout (via logout())
+     * - quand on change d'utilisateur
+     * - au logout
      */
     suspend fun resetLocalData() {
         withContext(Dispatchers.IO) {
@@ -92,11 +107,11 @@ class AuthRepository(
 
     /**
      * Déconnexion :
-     * - wipe la DB
-     * - efface les credentials
+     *  - wipe la DB
+     *  - efface les credentials
      */
     suspend fun logout() {
-        // 1) wipe DB
+        // 1) wipe DB pour être sûr qu'aucune donnée ne reste
         resetLocalData()
 
         // 2) clear credentials / session
