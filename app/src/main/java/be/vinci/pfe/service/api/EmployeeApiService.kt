@@ -67,15 +67,15 @@ class EmployeeApiService(
                 fields = listOf(
                     "id",
                     "name",
-//                    "job_title"
+                "job_id"
                 ),
             )
 
             val mappedList = result.map { raw ->
                 SubordinateDto(
                     employeeId = raw.int("id") ?: 0,
-                    name = raw.string("name") ?: "Nom inconnu",
-                    jobTitle = raw.string("job_title") ?: "Poste inconnu"
+                    name = raw.string("name") ?: "Unknown name",
+                    jobTitle = raw.m2oName("job_id") ?: "Unknown job",
                 )
             }
             mappedList
