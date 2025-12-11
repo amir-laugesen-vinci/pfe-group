@@ -17,24 +17,24 @@ import be.vinci.pfe.repository.ProfileRepository
 import org.threeten.bp.LocalDate
 import org.threeten.bp.format.DateTimeFormatter
 import androidx.compose.ui.graphics.Color
+import be.vinci.pfe.repository.LeaveTypeRepository
 import be.vinci.pfe.ui.theme.LeaveTypeColors
 
 
 class HomeViewModel(
     private val leaveRepository: LeaveRepository,
     private val profileRepository: ProfileRepository,
-    private val leaveAllocationRepository: LeaveAllocationRepository
+    private val leaveAllocationRepository: LeaveAllocationRepository,
+    private val leaveTypeRepository: LeaveTypeRepository
 ) : ViewModel() {
 
-    // --------------------
-    // État UI existant
-    // --------------------
-
+    // --- Structures de données ---
     data class EmployeeSchedule(
         val employee: EmployeeDto,
         val leaves: List<LeaveDto>
     )
 
+    // --- ÉTATS UI ---
     private val _allocations = MutableStateFlow<List<Allocation>>(emptyList())
     val allocations = _allocations.asStateFlow()
     private var rawAllocations: List<LeaveAllocationDto> = emptyList()
@@ -57,9 +57,6 @@ class HomeViewModel(
     private var currentUser: EmployeeDto? = null
     private var areFlowsStarted = false
 
-    // ------------------------------------------------------------
-    // ⚡ Nouveau : utilisation du singleton LeaveTypeColors
-    // ------------------------------------------------------------
     val typeColorMap: Map<String, Color> get() = LeaveTypeColors.typeColorMap
 
     private fun assignColorsToTypes(types: List<String>) {
@@ -72,9 +69,29 @@ class HomeViewModel(
     fun initData() {
 
         viewModelScope.launch {
-            val employee = profileRepository.getCurrentEmployee() ?: return@launch
+            try {
+                // Cela permet de mettre en cache les types dès l'arrivée sur la Home
+                // Si on est en ligne, ça enregistre en DB. Si offline, ça ne fait rien (mais c'est pas grave)
+                Log.d("HomeVM", "Tentative de pré-chargement des Types de Congés...")
+                leaveTypeRepository.getAllLeaveTypes()
+                Log.d("HomeVM", "Types de congés chargés/cachés avec succès")
+            } catch (e: Exception) {
+                Log.e("HomeVM", "Erreur lors du pré-chargement des types de congés", e)
+            }
+        }
+
+        // [CORRECTION] 2. Charger les données liées à l'employé ensuite
+        viewModelScope.launch {
+            val employee = profileRepository.getCurrentEmployee()
+
+            if (employee == null) {
+                Log.e("HomeVM", "Impossible de charger les données : Employé non trouvé localement.")
+                return@launch
+            }
+
             currentUser = employee
 
+            // --- PARTIE 1 : ÉCOUTE CONTINUE (Une seule fois) ---
             if (!areFlowsStarted) {
                 areFlowsStarted = true
 
@@ -85,9 +102,13 @@ class HomeViewModel(
                 }
             }
 
+            // --- PARTIE 2 : RAFRAÎCHISSEMENT (À chaque passage) ---
+            // On veut recharger les données fraîches du serveur à chaque visite
+
             launch {
                 try {
                     leaveAllocationRepository.refreshAllocations(employee.id)
+
                     rawAllocations = leaveAllocationRepository.getAllocationsByEmployee(employee.id)
 
                     if (_timeOffs.value.isNotEmpty()) {
@@ -102,6 +123,7 @@ class HomeViewModel(
 
             launch {
                 try {
+                    Log.d("mylog", "GETTING SUBORDINATES IN REPO")
                     val subordinates = profileRepository.getMySubordinates()
                     if (subordinates.isNotEmpty()) {
                         _teamMembers.value = subordinates.map { sub ->
@@ -149,7 +171,9 @@ class HomeViewModel(
                     if (leave.dateTo != null) {
                         val endDate = LocalDate.parse(leave.dateTo, formatter)
                         !endDate.isBefore(today)
-                    } else false
+                    } else {
+                        false
+                    }
                 } catch (e: Exception) {
                     false
                 }
@@ -174,18 +198,24 @@ class HomeViewModel(
         allocations: List<LeaveAllocationDto>
     ): List<Allocation> {
 
+        // 1. Filtrer les allocations valides uniquement
         val validAllocations = allocations.filter {
+            // Garder uniquement 'validate' et ceux qui ont des jours > 0
             (it.state == "validate" || it.state == "validate1") && (it.numberOfDays ?: 0.0) > 0.0
         }
 
+        // Si aucune allocation, on retourne vide (ou une liste par défaut si vous préférez)
         if (validAllocations.isEmpty()) return emptyList()
 
+        // 2. Pour chaque allocation, calculer ce qui a été consommé
         return validAllocations.map { allocation ->
             val typeId = allocation.leaveTypeId
 
+            // Somme des jours pris pour ce type spécifique
             val daysTaken = leaves
                 .filter { leave ->
                     leave.typeId == typeId &&
+                            // On compte tout sauf les refusés/annulés
                             (leave.state == "confirm" || leave.state == "validate" || leave.state == "validate1")
                 }
                 .sumOf { it.numberOfDays ?: 0.0 }
@@ -193,6 +223,7 @@ class HomeViewModel(
             val total = allocation.numberOfDays ?: 0.0
             val remaining = total - daysTaken
 
+            // Mapping vers votre objet UI 'Allocation'
             Allocation(
                 type = allocation.leaveTypeName ?: "Autre",
                 remaining = remaining,
@@ -200,7 +231,9 @@ class HomeViewModel(
             )
         }
     }
-
+    /**
+     * Charge les congés de toute l'équipe pour la vue Planning.
+     */
     fun loadTeamSchedule() {
         viewModelScope.launch {
             try {
@@ -208,6 +241,9 @@ class HomeViewModel(
                 if (members.isEmpty()) return@launch
 
                 val schedules = mutableListOf<EmployeeSchedule>()
+
+                // Pour chaque membre, on récupère ses congés
+                // Note : Pour une grosse équipe, il vaudrait mieux une méthode API dédiée "getLeavesForTeam"
                 members.forEach { member ->
                     val leaves = leaveRepository.getLeavesByEmployee(member.id)
                     schedules.add(EmployeeSchedule(member, leaves))
@@ -227,7 +263,6 @@ class HomeViewModel(
             viewModelScope.launch { fetchLeavesFor(targetId) }
         }
     }
-
     private suspend fun fetchLeavesFor(employeeId: Int) {
         try {
             _errorMessage.value = null
