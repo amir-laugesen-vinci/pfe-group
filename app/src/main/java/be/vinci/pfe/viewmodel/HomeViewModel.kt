@@ -3,8 +3,10 @@ package be.vinci.pfe.viewmodel
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import be.vinci.pfe.model.dto.Allocation
 import be.vinci.pfe.model.dto.LeaveDto
@@ -35,7 +37,7 @@ class HomeViewModel(
 
     // --- ÉTATS UI ---
 
-    // 1. CHANGEMENT CRITIQUE : On expose l'utilisateur courant en StateFlow pour l'UI
+    // 1. Utilisateur courant exposé en StateFlow
     private val _currentUser = MutableStateFlow<EmployeeDto?>(null)
     val currentUser = _currentUser.asStateFlow()
 
@@ -60,10 +62,28 @@ class HomeViewModel(
 
     private var initializedForUserId: Int? = null
 
+    // Job pour observer les congés de l'utilisateur courant dans la DB locale
+    private var currentUserLeavesJob: Job? = null
+
     val typeColorMap: Map<String, Color> get() = LeaveTypeColors.typeColorMap
 
     private fun assignColorsToTypes(types: List<String>) {
         LeaveTypeColors.assignColorsToTypes(types)
+    }
+
+    // ------------------------------------------------------------
+    // OBSERVATION DB : congés de l'utilisateur courant
+    // ------------------------------------------------------------
+    private fun startObservingCurrentUserLeaves(employeeId: Int) {
+        // On annule l'observation précédente si on change d'utilisateur
+        currentUserLeavesJob?.cancel()
+
+        currentUserLeavesJob = viewModelScope.launch {
+            // On observe la DB locale : chaque changement (sync, offline → online) mettra l'UI à jour
+            leaveRepository.getLeavesFlow(employeeId).collect { leavesFromDb ->
+                processLeaves(leavesFromDb)
+            }
+        }
     }
 
     // ------------------------------------------------------------
@@ -76,29 +96,32 @@ class HomeViewModel(
 
             // On utilise userId si dispo, sinon l'id d'employé
             val currentUserId = employee.userId ?: employee.id
+            val firstTimeForThisUser = initializedForUserId != currentUserId
 
-            // 2. Si on a déjà initialisé ce ViewModel pour CE user → on ne refait rien
-            if (initializedForUserId == currentUserId) {
-                return@launch
+            if (firstTimeForThisUser) {
+                // Nouveau user → on marque comme initialisé pour lui
+                initializedForUserId = currentUserId
+
+                try {
+                    // Types de congés : utile mais ne change pas tous les 10s
+                    leaveTypeRepository.getAllLeaveTypes()
+                } catch (e: Exception) {
+                    Log.e("HomeVM", "Erreur types", e)
+                }
+
+                // On met à jour l'utilisateur courant
+                _currentUser.value = employee
+
+                // On charge l'équipe une fois
+                launch { loadTeamInternal() }
+
+                // 🔁 OBSERVER LES CONGÉS DE L'UTILISATEUR COURANT DANS LA DB
+                startObservingCurrentUserLeaves(employee.id)
             }
 
-            // 3. Nouveau user → on marque comme initialisé pour lui
-            initializedForUserId = currentUserId
-
-            try {
-                // 4. Chargement des types de congés (utile une fois mais pas grave si re-appelé)
-                leaveTypeRepository.getAllLeaveTypes()
-            } catch (e: Exception) {
-                Log.e("HomeVM", "Erreur types", e)
-            }
-
-            // 5. On met à jour l'utilisateur courant
-            _currentUser.value = employee
-
-            // 6. On charge les données pour CET employé
+            // À chaque retour sur Home : on rafraîchit depuis Odoo + allocations
             launch { refreshAllocationsInternal(employee.id) }
             launch { refreshLeavesInternal(employee.id) }
-            launch { loadTeamInternal() }
         }
     }
 
@@ -117,9 +140,9 @@ class HomeViewModel(
 
     private suspend fun refreshLeavesInternal(employeeId: Int) {
         try {
+            // On met juste à jour la DB locale depuis Odoo.
+            // L'UI sera mise à jour automatiquement via le Flow observé dans startObservingCurrentUserLeaves.
             leaveRepository.refreshLeaves(employeeId)
-            val leaves = leaveRepository.getLeavesByEmployee(employeeId)
-            processLeaves(leaves)
         } catch (e: Exception) {
             Log.e("HomeVM", "Leaves error", e)
         }
@@ -131,11 +154,10 @@ class HomeViewModel(
             val subordinates = profileRepository.getMySubordinates()
 
             if (subordinates.isNotEmpty()) {
-                // 3. Utilisation de _currentUser.value?.id pour le filtre
                 val currentId = _currentUser.value?.id
 
                 _teamMembers.value = subordinates
-                    .filter { it.employeeId != currentId } // Filtre appliqué ici
+                    .filter { it.employeeId != currentId }
                     .map { sub ->
                         EmployeeDto(
                             id = sub.employeeId,
@@ -172,6 +194,7 @@ class HomeViewModel(
         val typeNames = leavesListDto.map { it.typeName ?: "Unknown" }
         assignColorsToTypes(typeNames)
 
+        // Si on est en train de visualiser un autre employé (manager), on ne force pas ici
         if (_viewedEmployee.value != null) {
             return
         }
@@ -258,7 +281,6 @@ class HomeViewModel(
 
     fun switchCalendarTo(targetEmployee: EmployeeDto?) {
         _viewedEmployee.value = targetEmployee
-        // Si targetEmployee est null, on revient sur currentUser
         val targetId = targetEmployee?.id ?: _currentUser.value?.id
 
         if (targetId != null) {

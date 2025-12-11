@@ -100,14 +100,14 @@ class ManagerNewRequestsWorker(
                     "NOTIFY → id=${leave.id}, employee=${leave.employeeName}, type=${leave.typeName}, state=${leave.state}"
                 )
 
-                val employeeName = leave.employeeName ?: "Un employé"
+                val employeeName = leave.employeeName ?: "An employee"
                 val typeName = leave.typeName ?: "un congé"
 
                 NotificationHelper.showNotification(
                     context = applicationContext,
-                    title = "Nouvelle demande de congé",
-                    message = "$employeeName a demandé $typeName.",
-                    leaveId = leave.id              // 👈 ICI : clé pour la page détail
+                    title = "New Leave Request",
+                    message = "$employeeName has requested $typeName.",
+                    leaveId = leave.id              // ICI : clé pour la page détail
                 )
             }
 

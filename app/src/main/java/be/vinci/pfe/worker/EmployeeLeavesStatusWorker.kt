@@ -44,23 +44,23 @@ class EmployeeLeavesStatusWorker(
                         "Changement pour leaveId=${change.leaveId}, newState=${change.newState}, type=${change.typeName}"
                     )
 
-                    val title = "Mise à jour de votre congé"
+                    val title = "Leave Request Status Update"
                     val message = when (change.newState) {
                         "validate", "validate1" ->
-                            "Votre demande de congé '${change.typeName}' a été approuvée."
+                            "Your leave request '${change.typeName}' has been approved."
                         "refuse" ->
-                            "Votre demande de congé '${change.typeName}' a été refusée."
+                            "Your leave request '${change.typeName}' has been rejected."
                         "cancel" ->
-                            "Votre demande de congé '${change.typeName}' a été annulée."
+                            "Your leave request '${change.typeName}' has been cancelled."
                         else ->
-                            "Votre demande de congé '${change.typeName}' a changé d'état (${change.newState})."
+                            "Your leave request '${change.typeName}' has changed status (${change.newState})."
                     }
 
                     NotificationHelper.showNotification(
                         context = applicationContext,
                         title = title,
                         message = message,
-                        leaveId = change.leaveId  // 👈 clé pour ouvrir la page détail
+                        leaveId = change.leaveId  // clé pour ouvrir la page détail
                     )
                 }
 
