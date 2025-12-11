@@ -40,14 +40,22 @@ class MainActivity : ComponentActivity() {
         requestNotificationPermissionIfNeeded()
 
         val appContainer = (application as PfeApplication).appContainer
-        requestNotificationPermissionIfNeeded()
+
+        // 👉 Récupérer l'id du congé si l'app est lancée via notification
+        val initialLeaveId: Int? = intent
+            ?.getIntExtra(NotificationHelper.EXTRA_LEAVE_ID, -1)
+            ?.takeIf { it != -1 }
 
         setContent {
             Pfegroup2Theme {
-                Pfegroup2App(appContainer)
+                Pfegroup2App(
+                    appContainer = appContainer,
+                    initialLeaveId = initialLeaveId
+                )
             }
         }
     }
+
     private fun requestNotificationPermissionIfNeeded() {
         // Uniquement à partir d'Android 13 (API 33)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -66,11 +74,19 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
+
 @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
 @Composable
-fun Pfegroup2App(appContainer: AppContainer) {
+fun Pfegroup2App(
+    appContainer: AppContainer,
+    initialLeaveId: Int? = null
+) {
     val navController = rememberNavController()
     Scaffold(modifier = Modifier.fillMaxSize()) { _ ->
-        MyNavGraph(navController = navController, appContainer = appContainer)
+        MyNavGraph(
+            navController = navController,
+            appContainer = appContainer,
+            initialLeaveId = initialLeaveId
+        )
     }
 }

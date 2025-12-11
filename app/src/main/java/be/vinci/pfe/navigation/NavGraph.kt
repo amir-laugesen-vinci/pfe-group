@@ -2,8 +2,7 @@ package be.vinci.pfe.navigation
 
 import android.annotation.SuppressLint
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.*
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
@@ -16,24 +15,26 @@ import be.vinci.pfe.ui.screens.ApprovalScreen
 import be.vinci.pfe.ui.screens.AssignTimeOffScreen
 import be.vinci.pfe.ui.screens.HistoryScreen
 import be.vinci.pfe.ui.screens.HomeScreen
+import be.vinci.pfe.ui.screens.LeaveDetailScreen
 import be.vinci.pfe.ui.screens.LoginScreen
-import be.vinci.pfe.viewmodel.HistoryViewModelFactory
 import be.vinci.pfe.ui.screens.TeamScheduleScreen
 import be.vinci.pfe.ui.screens.TimeOffRequestScreen
+import be.vinci.pfe.viewmodel.HistoryViewModelFactory
 import be.vinci.pfe.viewmodel.HomeViewModel
 import be.vinci.pfe.viewmodel.HomeViewModelFactory
 import be.vinci.pfe.viewmodel.LoginViewModel
 import be.vinci.pfe.viewmodel.LoginViewModelFactory
-import be.vinci.pfe.viewmodel.TimeOffViewModel
 import be.vinci.pfe.viewmodel.TimeOffRequestViewModel
 import be.vinci.pfe.viewmodel.TimeOffRequestViewModelFactory
+import be.vinci.pfe.viewmodel.TimeOffViewModel
 import be.vinci.pfe.viewmodel.TimeOffViewModelFactory
 
 @SuppressLint("ViewModelConstructorInComposable")
 @Composable
 fun MyNavGraph(
     navController: NavHostController,
-    appContainer: AppContainer
+    appContainer: AppContainer,
+    initialLeaveId: Int? = null
 ) {
     val timeOffViewModel: TimeOffViewModel = viewModel(
         factory = TimeOffViewModelFactory(
@@ -50,25 +51,40 @@ fun MyNavGraph(
         )
     )
 
+    var pendingLeaveId by remember { mutableStateOf(initialLeaveId) }
+
     NavHost(
         navController = navController,
         startDestination = "login"
     ) {
         // HOME
         composable("home") {
+
+            // Si on vient d'une notif avec un leaveId
+            if (pendingLeaveId != null) {
+                LaunchedEffect(pendingLeaveId) {
+                    val id = pendingLeaveId
+                    if (id != null) {
+                        pendingLeaveId = null // éviter les boucles
+                        navController.navigate("leave-detail/$id")
+                    }
+                }
+            }
+
             HomeScreen(
                 paddingValues = PaddingValues(),
                 navController = navController,
                 viewModel = sharedHomeViewModel
             )
         }
+
         composable("team_schedule") {
             TeamScheduleScreen(
                 navController = navController,
-                viewModel = sharedHomeViewModel // ViewModel partagé
+                viewModel = sharedHomeViewModel
             )
         }
-        // FORMULAIRE DEMANDE (Route avec arguments)
+
         composable(
             route = "time-off-req-form/{startDate}/{endDate}",
             arguments = listOf(
@@ -92,8 +108,9 @@ fun MyNavGraph(
                 endDate = endDate
             )
         }
-        composable ("login") {
-            val viewModel : LoginViewModel = viewModel(
+
+        composable("login") {
+            val viewModel: LoginViewModel = viewModel(
                 factory = LoginViewModelFactory(
                     appContainer.authRepository,
                     appContainer.profileRepository,
@@ -109,25 +126,46 @@ fun MyNavGraph(
                 navController = navController
             )
         }
+
         composable("approval") {
             ApprovalScreen(
                 navController = navController,
                 vm = timeOffViewModel
             )
         }
+
+        // 👉 NOUVELLE ROUTE : détail d'un congé
+        composable(
+            route = "leave-detail/{leaveId}",
+            arguments = listOf(
+                navArgument("leaveId") { type = NavType.IntType }
+            )
+        ) { backStackEntry ->
+            val leaveId = backStackEntry.arguments?.getInt("leaveId") ?: -1
+
+            LeaveDetailScreen(
+                navController = navController,
+                vm = timeOffViewModel,
+                leaveId = leaveId
+            )
+        }
+
         composable("assign-time-off") {
             AssignTimeOffScreen(
                 navController = navController,
                 timeOffViewModel = timeOffViewModel
             )
         }
-        composable ("My-History") {
-            HistoryScreen(navController = navController, viewModel = viewModel(
-                factory = HistoryViewModelFactory(
-                    appContainer.leaveRepository,
-                    appContainer.profileRepository
+
+        composable("My-History") {
+            HistoryScreen(
+                navController = navController,
+                viewModel = viewModel(
+                    factory = HistoryViewModelFactory(
+                        appContainer.leaveRepository,
+                        appContainer.profileRepository
+                    )
                 )
-            )
             )
         }
     }
