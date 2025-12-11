@@ -10,9 +10,11 @@ import be.vinci.pfe.model.dto.Allocation
 import be.vinci.pfe.model.dto.LeaveDto
 import be.vinci.pfe.model.dto.EmployeeDto
 import be.vinci.pfe.model.dto.LeaveAllocationDto
+import be.vinci.pfe.model.dto.LeaveTypeDto
 import be.vinci.pfe.repository.LeaveAllocationRepository
 import be.vinci.pfe.model.enums.Role
 import be.vinci.pfe.repository.LeaveRepository
+import be.vinci.pfe.repository.LeaveTypeRepository
 import be.vinci.pfe.repository.ProfileRepository
 import org.threeten.bp.LocalDate
 import org.threeten.bp.format.DateTimeFormatter
@@ -20,7 +22,8 @@ import org.threeten.bp.format.DateTimeFormatter
 class HomeViewModel(
     private val leaveRepository: LeaveRepository,
     private val profileRepository: ProfileRepository,
-    private val leaveAllocationRepository: LeaveAllocationRepository
+    private val leaveAllocationRepository: LeaveAllocationRepository,
+    private val leaveTypeRepository: LeaveTypeRepository
 ) : ViewModel() {
 
     // --- Structures de données ---
@@ -51,6 +54,9 @@ class HomeViewModel(
     private var currentUser: EmployeeDto? = null
 
     private var areFlowsStarted = false
+
+    private val _allLeaveTypes = MutableStateFlow<Map<Int, LeaveTypeDto>>(emptyMap())
+    val allLeaveTypes = _allLeaveTypes.asStateFlow()
 
     fun initData() {
         // Note : On retire le "if (isInitialized) return" global
@@ -85,6 +91,15 @@ class HomeViewModel(
                     }
                 } catch (e: Exception) {
                     Log.e("HomeVM", "Erreur refresh allocations", e)
+                }
+            }
+            launch {
+                try {
+                    // On récupère la liste et on la transforme en Map (ID -> Type) pour un accès rapide
+                    val types = leaveTypeRepository.getAllLeaveTypes()
+                    _allLeaveTypes.value = types.associateBy { it.id }
+                } catch (e: Exception) {
+                    Log.e("HomeVM", "Erreur chargement types", e)
                 }
             }
 
@@ -130,6 +145,9 @@ class HomeViewModel(
 
         _allocations.value = calculateRealAllocations(leavesListDto, rawAllocations)
 
+        if (_viewedEmployee.value != null) {
+            return
+        }
         // 2. ENSUITE, on filtre pour l'affichage de la liste "Recent Requests" (Futur uniquement)
         val filteredAndSortedLeaves = leavesListDto
             .filter { leave ->

@@ -14,11 +14,8 @@ import java.text.SimpleDateFormat
 import java.util.Locale
 
 @Composable
-fun TimeOffItem(timeOff: LeaveDto) {
+fun TimeOffItem(timeOff: LeaveDto, typeColor: Color) {
     val isSynced = timeOff.id != 0
-
-    // 1. Couleur du TYPE de congé (Ajout des clés anglaises courantes)
-    val typeColor = Color(0xFFC9372E)
     // 2. Couleur du STATUT (Basé sur les clés techniques Odoo)
     val statusColor = if (!isSynced) {
         Color(0xFF607D8B) // Gris Bleuté pour "Non synchro"

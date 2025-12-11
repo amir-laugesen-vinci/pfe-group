@@ -24,6 +24,7 @@ import be.vinci.pfe.ui.components.CustomCalendar
 import be.vinci.pfe.ui.components.EmptyAllocationContent
 import be.vinci.pfe.ui.components.EmployeeSelector
 import be.vinci.pfe.ui.components.TimeOffItem
+import be.vinci.pfe.ui.theme.getOdooColor
 import be.vinci.pfe.viewmodel.HomeViewModel
 import org.threeten.bp.LocalDate
 import org.threeten.bp.LocalDateTime
@@ -47,6 +48,7 @@ fun HomeScreen(
     val rawTimeOffs by viewModel.timeOffs.collectAsState()
     val teamMembers by viewModel.teamMembers.collectAsState()
     val viewedEmployee by viewModel.viewedEmployee.collectAsState() // null = Moi
+    val allLeaveTypes by viewModel.allLeaveTypes.collectAsState()
 
     // État local pour le dialog
     var selectedLeaveDetail by remember { mutableStateOf<BlockedPeriod?>(null) }
@@ -361,7 +363,12 @@ fun HomeScreen(
             Text("No recent requests.", color = Color.Gray, modifier = Modifier.padding(bottom = 32.dp))
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                rawTimeOffs.sortedByDescending { it.dateFrom }.forEach { TimeOffItem(it) }
+                rawTimeOffs.sortedByDescending { it.dateFrom }.forEach { leave ->
+                    val typeId = leave.typeId
+                    val linkedType = allLeaveTypes[typeId]
+                    val color = getOdooColor(linkedType?.color)
+                    TimeOffItem(leave, color)
+                }
             }
             Spacer(Modifier.height(80.dp))
         }
