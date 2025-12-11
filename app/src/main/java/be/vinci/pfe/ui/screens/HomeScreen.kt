@@ -31,6 +31,7 @@ import org.threeten.bp.ZoneId
 import org.threeten.bp.format.DateTimeFormatter
 import java.util.Locale
 import androidx.compose.ui.platform.LocalContext
+import be.vinci.pfe.model.enums.Role
 import be.vinci.pfe.ui.theme.LeaveTypeColors
 import be.vinci.pfe.worker.EmployeeLeavesPollingScheduler
 import be.vinci.pfe.worker.ManagerRequestsPollingScheduler
@@ -54,6 +55,9 @@ fun HomeScreen(
     val rawTimeOffs by viewModel.timeOffs.collectAsState()
     val teamMembers by viewModel.teamMembers.collectAsState()
     val viewedEmployee by viewModel.viewedEmployee.collectAsState()
+
+    // ⚡ On observe l'utilisateur pour connaître son rôle
+    val currentUser by viewModel.currentUser.collectAsState()
 
     var selectedLeaveDetail by remember { mutableStateOf<BlockedPeriod?>(null) }
 
@@ -87,7 +91,6 @@ fun HomeScreen(
             val end = parseDate(leave.dateTo)
             if (start == null || end == null) return@mapNotNull null
 
-            // ⚡ Nouveau : récupération de la couleur depuis le singleton LeaveTypeColors
             val typeColor = LeaveTypeColors.typeColorMap[leave.typeName] ?: Color.Gray
             BlockedPeriod(
                 start, end, typeColor.toArgb(), leave.id,
@@ -230,7 +233,9 @@ fun HomeScreen(
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            // 2. Bouton Principal
             if (viewedEmployee == null) {
+                // Mode "Moi" -> Faire une demande
                 Button(
                     onClick = {
                         val today = System.currentTimeMillis()
@@ -246,6 +251,7 @@ fun HomeScreen(
                     Text("New Request", fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 }
             } else {
+                // Mode "Employé" -> Assigner (Gradient)
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -266,22 +272,30 @@ fun HomeScreen(
                 }
             }
 
+            // 3. Boutons Secondaires
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                // Bouton Assign (Visible seulement si on est sur Moi ET Manager/RH)
                 if (viewedEmployee == null) {
-                    OutlinedButton(
-                        onClick = { navController.navigate("assign-time-off") },
-                        modifier = Modifier.weight(1f).height(50.dp),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = primaryRed),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, primaryRed.copy(alpha = 0.5f))
-                    ) {
-                        Text("Assign", fontWeight = FontWeight.SemiBold)
+                    val role = currentUser?.role
+
+                    // ⚡ CONDITION DE VISIBILITÉ
+                    if (role == Role.MANAGER || role == Role.HR) {
+                        OutlinedButton(
+                            onClick = { navController.navigate("assign-time-off") },
+                            modifier = Modifier.weight(1f).height(50.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = primaryRed),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, primaryRed.copy(alpha = 0.5f))
+                        ) {
+                            Text("Assign", fontWeight = FontWeight.SemiBold)
+                        }
                     }
                 }
 
+                // Bouton Approve
                 OutlinedButton(
                     onClick = { navController.navigate("approval") },
                     modifier = Modifier.weight(1f).height(50.dp),
@@ -346,7 +360,6 @@ fun HomeScreen(
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 rawTimeOffs.sortedByDescending { it.id }.forEach { leave ->
-                    // ⚡ Nouveau : récupération de la couleur depuis le singleton LeaveTypeColors
                     val typeColor = LeaveTypeColors.typeColorMap[leave.typeName] ?: Color(0xFFC9372E)
                     TimeOffItem(timeOff = leave, typeColorOverride = typeColor)
                 }
