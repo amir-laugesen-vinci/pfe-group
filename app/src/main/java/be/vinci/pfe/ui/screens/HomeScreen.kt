@@ -112,8 +112,9 @@ fun HomeScreen(
     var selectedAllocation by remember { mutableStateOf(allocations.firstOrNull()) }
 
     LaunchedEffect(allocations) {
-        if (selectedAllocation == null && allocations.isNotEmpty()) {
-            selectedAllocation = allocations.first()
+        val isValid = selectedAllocation != null && allocations.any { it.type == selectedAllocation?.type }
+        if (!isValid) {
+            selectedAllocation = allocations.firstOrNull()
         }
     }
 

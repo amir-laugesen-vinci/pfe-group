@@ -130,9 +130,8 @@ class HomeViewModel(
             leaveAllocationRepository.refreshAllocations(employeeId)
             rawAllocations = leaveAllocationRepository.getAllocationsByEmployee(employeeId)
 
-            if (_timeOffs.value.isNotEmpty()) {
-                _allocations.value = calculateRealAllocations(_timeOffs.value, rawAllocations)
-            }
+            _allocations.value = calculateRealAllocations(_timeOffs.value, rawAllocations)
+
         } catch (e: Exception) {
             Log.e("HomeVM", "Alloc error", e)
         }
