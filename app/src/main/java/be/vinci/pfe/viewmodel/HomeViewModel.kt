@@ -185,18 +185,25 @@ class HomeViewModel(
     // PROCESS LEAVES
     // ------------------------------------------------------------
     private fun processLeaves(leavesListDto: List<LeaveDto>) {
-        val today = LocalDate.now()
-        val formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
-
-        _allocations.value = calculateRealAllocations(leavesListDto, rawAllocations)
-
-        val typeNames = leavesListDto.map { it.typeName ?: "Unknown" }
-        assignColorsToTypes(typeNames)
-
-        // Si on est en train de visualiser un autre employé (manager), on ne force pas ici
+        // --- CORRECTION CRITIQUE ---
+        // On vérifie D'ABORD si on est en mode "Vue Employé".
+        // Si oui, on INTERDIT au flux d'arrière-plan du manager de toucher à l'écran.
         if (_viewedEmployee.value != null) {
             return
         }
+
+        // Si on est ici, c'est qu'on est bien sur "Moi". On peut tout mettre à jour.
+
+        // 1. Calcul des allocations (Moi)
+        _allocations.value = calculateRealAllocations(leavesListDto, rawAllocations)
+
+        // 2. Couleurs
+        val typeNames = leavesListDto.map { it.typeName ?: "Unknown" }
+        assignColorsToTypes(typeNames)
+
+        // 3. Mise à jour du calendrier (Moi)
+        val today = LocalDate.now()
+        val formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
 
         val filteredAndSortedLeaves = leavesListDto
             .filter { leave ->
