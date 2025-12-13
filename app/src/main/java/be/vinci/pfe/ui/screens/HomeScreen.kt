@@ -112,8 +112,20 @@ fun HomeScreen(
     var selectedAllocation by remember { mutableStateOf(allocations.firstOrNull()) }
 
     LaunchedEffect(allocations) {
-        if (selectedAllocation == null && allocations.isNotEmpty()) {
-            selectedAllocation = allocations.first()
+        if (selectedAllocation != null) {
+            // 1. On cherche l'équivalent dans la NOUVELLE liste (celle du nouvel employé)
+            val newMatchingAllocation = allocations.find { it.type == selectedAllocation?.type }
+
+            if (newMatchingAllocation != null) {
+                // 2. Si on le trouve, on remplace l'ancien objet par le nouveau (avec les bons jours)
+                selectedAllocation = newMatchingAllocation
+            } else {
+                // 3. Si ce type n'existe pas pour le nouvel employé, on prend le premier par défaut
+                selectedAllocation = allocations.firstOrNull()
+            }
+        } else {
+            // Cas initial ou liste vide
+            selectedAllocation = allocations.firstOrNull()
         }
     }
 
