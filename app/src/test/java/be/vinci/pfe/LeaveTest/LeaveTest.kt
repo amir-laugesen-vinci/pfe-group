@@ -1,20 +1,22 @@
 package be.vinci.pfe.LeaveTest
 
-import android.R.attr.password
 import be.vinci.pfe.service.api.LeaveApiService
 import be.vinci.pfe.service.api.OdooXmlRpcClient
 import kotlinx.coroutines.runBlocking
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 
 class LeaveApiServiceActionsTest {
 
-    private val login = "c.relais@atl.be"
-    private val password = "Mdp.123"
+    private val login = System.getenv("ODOO_TEST_LOGIN") ?: ""
+    private val password = System.getenv("ODOO_TEST_PASSWORD") ?: ""
 
     /**
      * Helper pour authentifier et créer le service.
      */
     private fun setupClientAndService(): Triple<OdooXmlRpcClient, LeaveApiService, Int> {
+        assumeTrue("ODOO_TEST_LOGIN and ODOO_TEST_PASSWORD must be set", login.isNotBlank() && password.isNotBlank())
+
         val client = OdooXmlRpcClient()
         val uid = runBlocking { client.authenticate(login, password) }
 
