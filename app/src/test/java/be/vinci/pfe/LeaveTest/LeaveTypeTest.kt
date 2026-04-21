@@ -3,15 +3,18 @@ package be.vinci.pfe.LeaveTest
 import be.vinci.pfe.service.api.LeaveTypeApiService
 import be.vinci.pfe.service.api.OdooXmlRpcClient
 import kotlinx.coroutines.runBlocking
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 
 class LeaveTypeApiServiceTest {
 
-    private val login = "c.relais@atl.be"
-    private val password = "Mdp.123"
+    private val login = System.getenv("ODOO_TEST_LOGIN") ?: ""
+    private val password = System.getenv("ODOO_TEST_PASSWORD") ?: ""
 
     @Test
     fun testGetAllLeaveTypes() = runBlocking {
+        assumeTrue("ODOO_TEST_LOGIN and ODOO_TEST_PASSWORD must be set", login.isNotBlank() && password.isNotBlank())
+
         val client = OdooXmlRpcClient()
 
         // 1) Authentification

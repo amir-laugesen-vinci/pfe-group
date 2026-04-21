@@ -1,6 +1,7 @@
 package be.vinci.pfe.service.api
 
 object OdooConfig {
-    const val BASE_URL = "https://ipl-pfe-2025-groupe02.odoo.com"
-    const val DB = "ipl-pfe-2025-groupe02-main-26038608"
+    // Public portfolio placeholders (replace with your own demo/staging backend if needed).
+    const val BASE_URL = "https://your-odoo-instance.example.com"
+    const val DB = "your_odoo_database"
 }

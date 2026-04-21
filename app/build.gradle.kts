@@ -64,7 +64,6 @@ dependencies {
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.compose.material3)
     implementation("androidx.compose.material:material-icons-extended:1.7.6")
-    implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3.adaptive.navigation.suite)
     // Room: ajout du runtime et des extensions Kotlin, et utilisation de kapt pour le compiler
     implementation(libs.androidx.room.runtime)
@@ -75,6 +74,7 @@ dependencies {
     kapt(libs.androidx.room.compiler)
     implementation(libs.androidx.media3.exoplayer)
     implementation("androidx.appcompat:appcompat:1.7.1")
+    implementation("androidx.security:security-crypto:1.1.0-alpha06")
     implementation("com.google.android.material:material:1.13.0")
     implementation("com.github.prolificinteractive:material-calendarview:2.0.1")
     implementation("com.jakewharton.threetenabp:threetenabp:1.4.9")
@@ -94,8 +94,6 @@ dependencies {
     // Apache XML-RPC client for Odoo XML-RPC calls
     implementation("org.apache.xmlrpc:xmlrpc-client:3.1.3")
 
-    implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.compose.animation:animation")
-    implementation("org.apache.xmlrpc:xmlrpc-client:3.1.3")
     implementation("androidx.core:core-splashscreen:1.0.0")
 }

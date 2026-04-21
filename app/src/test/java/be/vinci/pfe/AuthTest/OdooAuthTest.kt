@@ -2,16 +2,18 @@ package be.vinci.pfe.AuthTest
 
 import be.vinci.pfe.service.api.OdooXmlRpcClient
 import kotlinx.coroutines.runBlocking
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 
 class OdooAuthTest {
 
     @Test
-    fun testAuthenticateWithChristopheCredentials() = runBlocking {
-        val client = OdooXmlRpcClient()
+    fun testAuthenticateWithEnvCredentials() = runBlocking {
+        val login = System.getenv("ODOO_TEST_LOGIN") ?: ""
+        val password = System.getenv("ODOO_TEST_PASSWORD") ?: ""
+        assumeTrue("ODOO_TEST_LOGIN and ODOO_TEST_PASSWORD must be set", login.isNotBlank() && password.isNotBlank())
 
-        val login = "c.relais@atl.be"
-        val password = "Mdp.123"
+        val client = OdooXmlRpcClient()
 
         val uid = client.authenticate(login, password)
 

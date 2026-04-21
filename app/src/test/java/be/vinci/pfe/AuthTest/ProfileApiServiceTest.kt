@@ -5,15 +5,18 @@ import be.vinci.pfe.service.api.OdooXmlRpcClient
 import be.vinci.pfe.service.api.ProfileApiService
 import be.vinci.pfe.model.dto.AuthSessionDto
 import kotlinx.coroutines.runBlocking
+import org.junit.Assume.assumeTrue
 import org.junit.Assert.*
 import org.junit.Test
 
 class ProfileApiIntegrationTest {
-    val login = "c.relais@atl.be"
-    val password = "Mdp.123"
+    private val login = System.getenv("ODOO_TEST_LOGIN") ?: ""
+    private val password = System.getenv("ODOO_TEST_PASSWORD") ?: ""
 
     @Test
     fun `test getCurrentUser and getEmployeeForCurrentUser with real Odoo`() = runBlocking {
+        assumeTrue("ODOO_TEST_LOGIN and ODOO_TEST_PASSWORD must be set", login.isNotBlank() && password.isNotBlank())
+
         // GIVEN
         val odooClient = OdooXmlRpcClient()
         val authApiService = AuthApiService(odooClient)
@@ -54,6 +57,8 @@ class ProfileApiIntegrationTest {
     }
     @Test
     fun testGetAllEmployees() = runBlocking {
+        assumeTrue("ODOO_TEST_LOGIN and ODOO_TEST_PASSWORD must be set", login.isNotBlank() && password.isNotBlank())
+
         val client = OdooXmlRpcClient()
 
         // 1) Authentification
